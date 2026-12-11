@@ -1,32 +1,38 @@
-"""Series selection per study: body region by z, kernel class, MAR, phase, thickness, output names."""
+"""Series selection per study: one series, or one per body region (z) when regions are listed; kernel class, phase, output names."""
+
+from pathlib import Path
 
 import pandas as pd
 import pytest
 from pydicom.dataset import Dataset
 
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK
-from dicom_utils.helpers import contrast_phase
 from dicom_utils.profiles import load_profile
-from dicom_utils.series_selection import kernel_class, is_mar
+from dicom_utils.series import Series
 from test_dar043 import profile, series
 
 
-def convert(tmp_path):
-    d = DCMDatasetToSITK('test', tmp_path/'input', tmp_path/'out'/'images', starting_ind=None,
-                         profile=profile('{case_id}_{StudyDate}_{SeriesDescription}'))
+CAP = {'chest': {'contrast': []}, 'abdomen': {'contrast': []}, 'pelvis': {'contrast': []}}
+
+
+def convert(tmp_path, regions, filename='{case_id}_{StudyDate}_{SeriesDescription}'):
+    prof = profile(filename)
+    prof['regions'] = regions
+    d = DCMDatasetToSITK('test', tmp_path/'input', tmp_path/'out'/'images', starting_ind=None, profile=prof)
     d.create_cases_summary()
     d.save_cases_summary()
     d.process_all_cases(debug=True)
     return sorted(p.name for p in (tmp_path/'out'/'images').glob('*.nii.gz'))
 
 
-def hdr(desc='', kernel=None, manufacturer='SIEMENS'):
+def ser(desc='', kernel=None, manufacturer='SIEMENS'):
     h = Dataset()
     h.SeriesDescription = desc
     h.Manufacturer = manufacturer
     if kernel:
         h.ConvolutionKernel = kernel
-    return h
+    s = Series(Path('.'), h, 0.0, 0.0, 0)
+    return s
 
 
 @pytest.mark.parametrize('desc,kernel,vendor,cls', [
@@ -37,60 +43,67 @@ def hdr(desc='', kernel=None, manufacturer='SIEMENS'):
     ('CAP Br60', 'Br60f\\3', 'SIEMENS', 'unknown:SIEMENS:Br60f'),
 ])
 def test_kernel_class(desc, kernel, vendor, cls):
-    assert kernel_class(hdr(desc, kernel, vendor), load_profile()['kernel_map']) == cls
+    assert ser(desc, kernel, vendor).kernel_class(load_profile()['kernel_map']) == cls
 
 
-def test_mar_and_phase_from_description():
-    assert is_mar(hdr('O-MAR Source')) and is_mar(hdr('Tho CAP 1.5 Bf37 3 iMAR'))
-    assert not is_mar(hdr('Non O-MAR Source'))
-    assert contrast_phase(hdr('Arterial 1.5')) == 'arterial'
-    assert contrast_phase(hdr('Non contrast chest')) == 'unenhanced'
-    assert contrast_phase(hdr('Non O-MAR Source')) == contrast_phase(hdr('CAP 5mm')) == 'routine'
+def test_phase_from_description():
+    assert ser('Arterial 1.5').phase == 'arterial'
+    assert ser('Non contrast chest').phase == 'unenhanced'
+    assert ser('Non O-MAR Source').phase == ser('CAP 5mm').phase == 'routine'
 
 
-def test_two_body_regions_both_converted(tmp_path):
+def thorax_and_abdomen(tmp_path):
     """Live DAR043 case 5: Thorax over z -129..115 and Abdomen over z -485..-30 are separate scans."""
     case = tmp_path/'input'/'000005'
-    series(case/'a', desc='Thorax 0.75', thickness='0.75', z0=-129, span=244)
-    series(case/'b', desc='Abdomen 0.75', thickness='0.75', z0=-485, span=455)
-    assert convert(tmp_path) == ['test_000005_20250101_abdomen075.nii.gz', 'test_000005_20250101_thorax075.nii.gz']
+    series(case/'a', desc='Thorax 0.75', thickness='0.75', z0=-129, span=244, number=3)
+    series(case/'b', desc='Abdomen 0.75', thickness='0.75', z0=-485, span=455, number=2)
 
 
-def test_lung_kernel_inside_cap_is_same_region_but_kept(tmp_path):
+def test_two_body_regions_one_each_when_regions_listed(tmp_path):
+    thorax_and_abdomen(tmp_path)
+    assert convert(tmp_path, CAP) == ['test_000005_20250101_abdomen075.nii.gz', 'test_000005_20250101_thorax075.nii.gz']
+
+
+def test_region_token_only_from_template(tmp_path):
+    thorax_and_abdomen(tmp_path)
+    assert convert(tmp_path, CAP, '{case_id}_{StudyDate}_{region}') == ['test_000005_20250101_abdomen.nii.gz',
+                                                                      'test_000005_20250101_chest.nii.gz']
+
+
+def test_two_body_regions_one_series_without_regions(tmp_path):
+    thorax_and_abdomen(tmp_path)
+    assert convert(tmp_path, {}) == ['test_000005_20250101_abdomen075.nii.gz']
+
+
+def test_lowest_series_number_in_one_region(tmp_path):
+    """Real k3_cap: 'CAP PV 1.50 Br40' s2 and 'CAP PV 1.00 Br60 ax' s7 cover one region; only s2 is converted."""
     case = tmp_path/'input'/'000009'
-    series(case/'a', desc='CAP 1.5mm', thickness='1.5', z0=-720, span=594, kernel='I26f')
-    series(case/'b', desc='CAP 5mm', thickness='5', z0=-720, span=594, kernel='I30f')
-    series(case/'c', desc='Lung 5mm', thickness='5', z0=-400, span=270, kernel='I70f')
-    assert convert(tmp_path) == ['test_000009_20250101_cap15mm.nii.gz', 'test_000009_20250101_lung5mm.nii.gz']
-
-
-def test_mar_and_non_mar_both_kept(tmp_path):
-    case = tmp_path/'input'/'000001'
-    series(case/'a', desc='O-MAR Source', thickness='1.5', kernel='B', manufacturer='Philips')
-    series(case/'b', desc='Non O-MAR Source', thickness='1.5', kernel='B', manufacturer='Philips')
-    series(case/'c', desc='3/1 recons', thickness='3', kernel='B', manufacturer='Philips')
-    assert convert(tmp_path) == ['test_000001_20250101_nonomarsource.nii.gz', 'test_000001_20250101_omarsource.nii.gz']
+    series(case/'a', desc='CAP PV 1.00 Br60 ax', thickness='1', z0=-720, span=594, kernel='Br60f', number=7)
+    series(case/'b', desc='CAP PV 1.50 Br40', thickness='1.5', z0=-720, span=594, kernel='Br40f', number=2)
+    series(case/'c', desc='Lung 5mm', thickness='5', z0=-400, span=270, kernel='I70f', number=3)
+    assert convert(tmp_path, CAP) == ['test_000009_20250101_cappv150br40.nii.gz']
 
 
 def test_arterial_dropped_only_when_routine_exists(tmp_path):
     series(tmp_path/'input'/'000001'/'a', desc='Arterial 1.5', thickness='1.5')
     series(tmp_path/'input'/'000001'/'b', desc='CAP 1.5mm', thickness='1.5')
     series(tmp_path/'input'/'000002'/'a', desc='Arterial 1.5', thickness='1.5')
-    assert convert(tmp_path) == ['test_000001_20250101_cap15mm.nii.gz', 'test_000002_20250101_arterial15.nii.gz']
+    assert convert(tmp_path, {}) == ['test_000001_20250101_cap15mm.nii.gz', 'test_000002_20250101_arterial15.nii.gz']
 
 
-def test_shared_description_gets_series_number(tmp_path):
-    """Live DAR043 cases 18/67/81: 'Body Body 1.0' in two regions."""
+def test_shared_output_name_fails(tmp_path):
+    """Live DAR043 cases 18/67/81: 'Body Body 1.0' in two regions -> one name for two picks."""
     case = tmp_path/'input'/'000018'
     series(case/'a', desc='Body Body 1.0', z0=1407, span=390, number=4)
     series(case/'b', desc='Body Body 1.0', z0=1687, span=355, number=7)
-    assert convert(tmp_path) == ['test_000018_20250101_bodybody10_s4.nii.gz', 'test_000018_20250101_bodybody10_s7.nii.gz']
+    assert convert(tmp_path, CAP) == []
     row = pd.read_csv(tmp_path/'out'/'cases_summary.csv', dtype=str).iloc[0]
-    assert row.output == 'test_000018_20250101_bodybody10_s4.nii.gz;test_000018_20250101_bodybody10_s7.nii.gz'
+    assert row.status == 'failed'
+    assert 'test_000018_20250101_bodybody10.nii.gz would be written by 2 series' in row.reason
 
 
 def test_two_study_dates_still_limited(tmp_path):
     series(tmp_path/'input'/'000002'/'a', date='20250101')
     series(tmp_path/'input'/'000002'/'b', date='20250201')
-    assert convert(tmp_path) == []
+    assert convert(tmp_path, {}) == []
     assert 'study dates' in pd.read_csv(tmp_path/'out'/'cases_summary.csv', dtype=str).iloc[0].reason

@@ -9,12 +9,11 @@ from dicom_utils.regions import SEGMENTS
 PROFILES = Path(__file__).parent / "files" / "profiles"
 SCHEMA = {
     "candidates": {"modalities", "exclude_image_type", "min_files"},
-    "selection": {"max_studies_per_case", "region_overlap", "min_mm", "kernels", "mar", "contrast", "phase"},
-    "regions": None,  # any subset of regions.SEGMENTS, each {contrast}
+    "selection": {"max_studies_per_case", "region_overlap", "kernels", "contrast", "phase"},
+    "regions": None,  # subset of regions.SEGMENTS, each {contrast}
     "output": {"filename", "ext"},
 }
 CHOICES = {"contrast": {"any", "required", "none"}, "phase": {"prefer_routine", "routine_only", "any"}}
-MAR = {"plain", "mar"}
 
 
 def load_profile(profile="default") -> dict:
@@ -36,8 +35,6 @@ def load_profile(profile="default") -> dict:
     kernels = yaml.safe_load((PROFILES / "kernels.yaml").read_text())
     if sel["kernels"] != "any" and not set(sel["kernels"]) <= set(kernels["classes"]):
         raise ValueError(f"profile selection.kernels={sel['kernels']!r}, expected 'any' or a subset of {kernels['classes']}")
-    if not sel["mar"] or not set(sel["mar"]) <= MAR:
-        raise ValueError(f"profile selection.mar={sel['mar']!r}, expected a non-empty subset of {sorted(MAR)}")
     for name, rule in prof["regions"].items():
         if name not in SEGMENTS or set(rule) != {"contrast"} or not set(rule["contrast"]) <= {True, False}:
             raise ValueError(f"profile regions.{name}={rule!r}, expected one of {SEGMENTS} with contrast [], [true] or [false]")

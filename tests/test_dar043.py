@@ -8,11 +8,6 @@ from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK, read_series
 from dicom_utils.profiles import PROFILES
-from dicom_utils.series_selection import is_axial as _is_axial, slice_thickness_mm as _slice_thickness_mm
-
-
-def _series_header(folder):
-    return read_series(folder).header
 
 
 def series(folder, *, date='20250101', thickness='1', desc='axial', uid=None, orientation=None, z0=0, span=1, kernel=None, number=1,
@@ -69,18 +64,18 @@ def converter(tmp_path):
 def test_series_validation_and_orientation(tmp_path):
     folder = tmp_path/'series'
     series(folder, desc='axial corrected')
-    assert _is_axial(_series_header(folder))
+    assert read_series(folder).is_axial
     series(folder)
     with pytest.raises(ValueError, match='SeriesInstanceUID'):
-        _series_header(folder)
+        read_series(folder)
 
 
 def test_missing_and_empty_thickness(tmp_path):
     series(tmp_path/'missing', thickness=None)
     series(tmp_path/'empty', thickness='')
-    assert _slice_thickness_mm(_series_header(tmp_path/'missing')) == 999
+    assert read_series(tmp_path/'missing').thickness_mm == 999
     with pytest.raises(ValueError):
-        _slice_thickness_mm(_series_header(tmp_path/'empty'))
+        read_series(tmp_path/'empty').thickness_mm
 
 
 def test_multiprocess_summary_rerun_and_source(tmp_path):
@@ -172,7 +167,7 @@ def test_mixed_uid_is_rejected(tmp_path):
     series(folder)
     series(folder)
     with pytest.raises(ValueError, match='SeriesInstanceUID'):
-        _series_header(folder)
+        read_series(folder)
 
 
 def test_summary_destination(tmp_path):
@@ -215,7 +210,7 @@ def test_each_dicom_header_read_once(tmp_path, monkeypatch):
     result = d.process_single_case(str(tmp_path/'input'/'000001'), 'test_000001')
     assert result['status'] == 'converted'
     assert len(calls) == 2
-    assert calls[1][1]['specific_tags'] == ['SeriesInstanceUID', 'ImagePositionPatient']
+    assert calls[1][1]['specific_tags'] == ['SeriesInstanceUID', 'ImagePositionPatient', 'AcquisitionTime']
 
 
 def test_missing_gdcm_files_is_failure(tmp_path, monkeypatch):

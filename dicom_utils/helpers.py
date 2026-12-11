@@ -95,24 +95,3 @@ if __name__ == "__main__":
     kate_style(fldr)
 # %%
 
-
-ARTERIAL = re.compile(r"\b(?:arterial|art|angio\w*|cta)\b", re.I)
-UNENHANCED = re.compile(r"\b(?:non[\s-]?contrast|non[\s-]?con|unenhanced|plain|pre[\s-]?contrast|nc)\b", re.I)
-NO_CONTRAST = re.compile(r"\b(?:non[\s-]?contrast|without contrast|unenhanced)\b", re.I)
-
-
-def contrast_phase(header) -> str:
-    """'arterial' | 'unenhanced' | 'routine', from SeriesDescription."""
-    desc = str(header.get("SeriesDescription", ""))
-    if ARTERIAL.search(desc):
-        return "arterial"
-    if UNENHANCED.search(desc):
-        return "unenhanced"
-    return "routine"
-
-
-def contrast_given(header) -> bool:
-    """Contrast named in StudyDescription and not negated."""
-    desc = str(header.get("StudyDescription", ""))
-    return "contrast" in desc.lower() and not NO_CONTRAST.search(desc)
-

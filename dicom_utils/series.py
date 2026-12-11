@@ -1,19 +1,28 @@
-"""One DICOM series folder: read once, the profile candidates check, conversion to one image file.
+"""DICOM series folders: read once, facts from their tags (orientation, thickness, kernel class, contrast),
+conversion to one image file.
 
-Knows nothing of cases, study dates or output names; those are dcm_to_sitk.DCMCaseToSITK's.
+Facts only: which series are converted is decided in series_selection, output names in dcm_to_sitk.
 """
 
 import logging
 import math
+import os
+import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import SimpleITK as sitk
 from pydicom import dcmread
 from pydicom.dataset import Dataset
+from pydicom.multival import MultiValue
 
 NON_DICOM = ("SECTRA", "README", "ComponentUpdate", "Viewer", "DICOMDIR")  # viewer and media files in exports
+ARTERIAL = re.compile(r"\b(?:arterial|art|angio\w*|cta)\b", re.I)
+UNENHANCED = re.compile(r"\b(?:non[\s-]?contrast|non[\s-]?con|unenhanced|plain|pre[\s-]?contrast|nc)\b", re.I)
+NO_CONTRAST = re.compile(r"\b(?:non[\s-]?contrast|without contrast|unenhanced)\b", re.I)
+CONTRAST_TAGS = ("ContrastBolusAgent", "ContrastBolusRoute", "ContrastBolusStartTime")
 
 
 @dataclass
@@ -25,17 +34,79 @@ class Series:
     z0: float
     z1: float
     nfiles: int
-    region: tuple = ()  # segments its z-group covers, head to foot; set by series_selection.select_series
+    t0: float = math.nan  # AcquisitionTime (HHMMSS.ffffff) window over its images; nan when no image has it
+    t1: float = math.nan
+    region: tuple = ()  # segments its z-group covers, head to foot; set by series_selection.select_study
 
-    def is_candidate(self, candidates: dict) -> bool:
-        """Passes the profile candidates block (modality, ImageType) and has z positions (an image volume)."""
-        modality = str(self.header.get("Modality", "")).upper()
-        if modality not in {m.upper() for m in candidates["modalities"]}:
+    @property
+    def is_axial(self) -> bool:
+        """False if SeriesDescription names cor/sag or the IOP slice normal has |z| <= 0.8; missing or degenerate IOP is axial."""
+        desc = str(self.header.get("SeriesDescription", "")).lower()
+        if re.search(r"\b(?:cor|sag)\b", desc):
             return False
-        image_type = [str(x).upper() for x in self.header.get("ImageType", [])]
-        if any(val.upper() in im for val in candidates["exclude_image_type"] for im in image_type):
-            return False
-        return not math.isnan(self.z0)
+        iop = self.header.get("ImageOrientationPatient")
+        if iop is None or len(iop) < 6:
+            return True
+        row = np.array(iop[:3], float)
+        col = np.array(iop[3:6], float)
+        normal = np.cross(row, col)
+        nnorm = float(np.linalg.norm(normal))
+        if nnorm == 0:
+            return True
+        z_fraction = abs(normal[2]) / nnorm
+        axial = z_fraction > 0.8
+        return axial
+
+    @property
+    def thickness_mm(self) -> float:
+        """SliceThickness in mm; 999 when the tag is missing."""
+        value = self.header.get("SliceThickness", 999)
+        if value is None or str(value).strip() == "":
+            raise ValueError("Empty SliceThickness")
+        thickness = float(value)
+        if not math.isfinite(thickness) or thickness <= 0:
+            raise ValueError(f"Invalid SliceThickness: {value}")
+        return thickness
+
+    def kernel_class(self, kernel_map: dict) -> str:
+        """kernels.yaml class of the ConvolutionKernel code; 'unknown:<vendor>:<code>' when the map lacks it."""
+        kernel = self.header.get("ConvolutionKernel", "")
+        if isinstance(kernel, MultiValue):  # 'I70f\\3' reads as 2 values
+            kernel = kernel[0]
+        code = str(kernel).strip()
+        manufacturer_words = str(self.header.get("Manufacturer", "")).split()
+        vendor = manufacturer_words[0] if manufacturer_words else ""
+        vendor_kernels = kernel_map.get(vendor, {})
+        kclass = vendor_kernels.get(code)
+        if not kclass:
+            kclass = f"unknown:{vendor}:{code}"
+        return kclass
+
+    @property
+    def phase(self) -> str:
+        """'arterial' | 'unenhanced' | 'routine', from SeriesDescription."""
+        desc = str(self.header.get("SeriesDescription", ""))
+        if ARTERIAL.search(desc):
+            return "arterial"
+        if UNENHANCED.search(desc):
+            return "unenhanced"
+        return "routine"
+
+    @property
+    def contrast_tagged(self) -> bool:
+        """A Contrast/Bolus tag is set (ContrastBolusAgent, ContrastBolusRoute or ContrastBolusStartTime).
+
+        Set means contrast; unset proves nothing (sites leave them empty on contrast series)."""
+        values = [str(self.header.get(k, "")).strip() for k in CONTRAST_TAGS]
+        tagged = any(values)
+        return tagged
+
+    @property
+    def contrast_given(self) -> bool:
+        """Contrast named in StudyDescription and not negated."""
+        desc = str(self.header.get("StudyDescription", ""))
+        given = "contrast" in desc.lower() and not NO_CONTRAST.search(desc)
+        return given
 
     def to_sitk(self, output_name: Path, overwrite=False) -> int:
         """Write the series to output_name (kept if it exists and not overwrite); number of DICOM files read."""
@@ -53,25 +124,48 @@ class Series:
         return len(nms)
 
 
-def read_series(dcm_fldr: Path) -> Series:
-    """First file's header plus every file's z position, after verifying the folder holds one series.
+def read_case_series(case_folder: Path, min_files: int) -> list:
+    """read_series for every folder below case_folder holding at least min_files entries, NON_DICOM paths skipped."""
+    files = [p for p in case_folder.rglob("*") if p.is_file()]
+    folders = {p.parent for p in files} - {case_folder}
+    series = []
+    for folder in sorted(folders):
+        rel = str(folder.relative_to(case_folder))
+        nfiles = len(os.listdir(folder))
+        if any(x in rel for x in NON_DICOM):
+            continue
+        if nfiles < min_files:
+            logging.info("Folder %s has %d files (< candidates.min_files): skipped", folder, nfiles)
+            continue
+        series.append(read_series(folder))
+    return series
 
-    Files without ImagePositionPatient (SR, PR, REG) leave z0 = z1 = nan.
+
+def read_series(dcm_fldr: Path) -> Series:
+    """First file's header plus every file's z position and AcquisitionTime, after verifying the folder holds one series.
+
+    Files without ImagePositionPatient (SR, PR, REG) leave z0 = z1 = nan; without AcquisitionTime, t0 = t1 = nan.
     """
     files = sorted(p for p in dcm_fldr.iterdir() if p.is_file() and not any(x in p.name for x in NON_DICOM))
     if not files:
         raise ValueError(f"No DICOM files in {dcm_fldr}")
     header = dcmread(files[0], stop_before_pixels=True)
     uid = str(header.SeriesInstanceUID)
-    zs = [float(header.ImagePositionPatient[2])] if "ImagePositionPatient" in header else []
-    for path in files[1:]:
-        other = dcmread(path, stop_before_pixels=True, specific_tags=["SeriesInstanceUID", "ImagePositionPatient"])
+    zs = []
+    ts = []
+    tags = ["SeriesInstanceUID", "ImagePositionPatient", "AcquisitionTime"]
+    for path in files:
+        other = header if path == files[0] else dcmread(path, stop_before_pixels=True, specific_tags=tags)
         if str(other.SeriesInstanceUID) != uid:
             raise ValueError(f"Multiple SeriesInstanceUID values in {dcm_fldr}")
         if "ImagePositionPatient" in other:
             zs.append(float(other.ImagePositionPatient[2]))
+        if str(other.get("AcquisitionTime", "")).strip():
+            ts.append(float(other.AcquisitionTime))
     z0, z1 = (min(zs), max(zs)) if zs else (math.nan, math.nan)
-    return Series(dcm_fldr, header, z0, z1, len(files))
+    t0, t1 = (min(ts), max(ts)) if ts else (math.nan, math.nan)
+    series = Series(dcm_fldr, header, z0, z1, len(files), t0, t1)
+    return series
 
 
 def write_sitk(dcm_img, output_name) -> None:
