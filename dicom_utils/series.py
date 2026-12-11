@@ -23,6 +23,7 @@ ARTERIAL = re.compile(r"\b(?:arterial|art|angio\w*|cta)\b", re.I)
 UNENHANCED = re.compile(r"\b(?:non[\s-]?contrast|non[\s-]?con|unenhanced|plain|pre[\s-]?contrast|nc)\b", re.I)
 NO_CONTRAST = re.compile(r"\b(?:non[\s-]?contrast|without contrast|unenhanced)\b", re.I)
 CONTRAST_TAGS = ("ContrastBolusAgent", "ContrastBolusRoute", "ContrastBolusStartTime")
+PLANES = ("sagittal", "coronal", "axial")  # by the patient axis (x, y, z) the slice normal mainly runs along
 
 
 @dataclass
@@ -34,27 +35,22 @@ class Series:
     z0: float
     z1: float
     nfiles: int
-    t0: float = math.nan  # AcquisitionTime (HHMMSS.ffffff) window over its images; nan when no image has it
+    t0: float = math.nan  # AcquisitionTime window over its images, seconds since midnight; nan when no image has it
     t1: float = math.nan
-    region: tuple = ()  # segments its z-group covers, head to foot; set by series_selection.select_study
+    region: str = "noregion"  # file-name token of the segments its z-group covers, e.g. 'chestabdomen'; set by series_selection.select
+
+    @property
+    def orientation(self) -> str:
+        """'axial', 'coronal' or 'sagittal': the patient axis the slice normal (row x column of ImageOrientationPatient)
+        mainly runs along."""
+        row, col = np.array(self.header.ImageOrientationPatient, float).reshape(2, 3)
+        normal = np.abs(np.cross(row, col))
+        plane = PLANES[normal.argmax()]
+        return plane
 
     @property
     def is_axial(self) -> bool:
-        """False if SeriesDescription names cor/sag or the IOP slice normal has |z| <= 0.8; missing or degenerate IOP is axial."""
-        desc = str(self.header.get("SeriesDescription", "")).lower()
-        if re.search(r"\b(?:cor|sag)\b", desc):
-            return False
-        iop = self.header.get("ImageOrientationPatient")
-        if iop is None or len(iop) < 6:
-            return True
-        row = np.array(iop[:3], float)
-        col = np.array(iop[3:6], float)
-        normal = np.cross(row, col)
-        nnorm = float(np.linalg.norm(normal))
-        if nnorm == 0:
-            return True
-        z_fraction = abs(normal[2]) / nnorm
-        axial = z_fraction > 0.8
+        axial = self.orientation == "axial"
         return axial
 
     @property
@@ -93,7 +89,7 @@ class Series:
         return "routine"
 
     @property
-    def contrast_tagged(self) -> bool:
+    def contrast_in_header(self) -> bool:
         """A Contrast/Bolus tag is set (ContrastBolusAgent, ContrastBolusRoute or ContrastBolusStartTime).
 
         Set means contrast; unset proves nothing (sites leave them empty on contrast series)."""
@@ -102,11 +98,13 @@ class Series:
         return tagged
 
     @property
-    def contrast_given(self) -> bool:
-        """Contrast named in StudyDescription and not negated."""
+    def contrast(self) -> bool:
+        """Contrast given: a Contrast/Bolus tag set, else contrast named (not negated) in StudyDescription."""
+        if self.contrast_in_header:
+            return True
         desc = str(self.header.get("StudyDescription", ""))
-        given = "contrast" in desc.lower() and not NO_CONTRAST.search(desc)
-        return given
+        named = "contrast" in desc.lower() and not NO_CONTRAST.search(desc)
+        return named
 
     def to_sitk(self, output_name: Path, overwrite=False) -> int:
         """Write the series to output_name (kept if it exists and not overwrite); number of DICOM files read."""
@@ -141,6 +139,13 @@ def read_case_series(case_folder: Path, min_files: int) -> list:
     return series
 
 
+def acquisition_seconds(value) -> float:
+    """DICOM TM 'HHMMSS.ffffff' -> seconds since midnight."""
+    text = str(value).strip()
+    seconds = int(text[0:2]) * 3600 + int(text[2:4]) * 60 + float(text[4:])
+    return seconds
+
+
 def read_series(dcm_fldr: Path) -> Series:
     """First file's header plus every file's z position and AcquisitionTime, after verifying the folder holds one series.
 
@@ -161,7 +166,7 @@ def read_series(dcm_fldr: Path) -> Series:
         if "ImagePositionPatient" in other:
             zs.append(float(other.ImagePositionPatient[2]))
         if str(other.get("AcquisitionTime", "")).strip():
-            ts.append(float(other.AcquisitionTime))
+            ts.append(acquisition_seconds(other.AcquisitionTime))
     z0, z1 = (min(zs), max(zs)) if zs else (math.nan, math.nan)
     t0, t1 = (min(ts), max(ts)) if ts else (math.nan, math.nan)
     series = Series(dcm_fldr, header, z0, z1, len(files), t0, t1)

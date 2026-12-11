@@ -1,7 +1,8 @@
 """The one place a profile's candidates, selection and regions blocks are applied: case folder -> series to convert.
 
-Per study date: one series, or one per kept body region when the profile lists regions; the lowest SeriesNumber
-passing the kernel and phase filters. Rules and their reasons: series_selection.md (repo root).
+case_table fills one row per series with every fact the rules read; apply_rules only filters that table, keeping one
+series per study date, or per kept body region (z-group) when the profile lists regions. Rules and their reasons:
+series_selection.md (repo root).
 """
 
 import logging
@@ -9,126 +10,158 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-from dicom_utils.regions import group_segments, region_groups, token
+import pandas as pd
+
+from dicom_utils.regions import group_segments, region_groups
 from dicom_utils.series import Series, read_case_series
 
+KEY = ["date", "zgroup"]  # one pick per study date and z-group
 
-def select(case_folder: Path, prof: dict, study_date=None) -> list:
-    """Series of case_folder to convert (only study_date when given), each with .region set.
 
-    Raises when nothing is selected or the picks span more than selection.max_studies_per_case study dates.
-    """
-    series = read_case_series(case_folder, prof["candidates"]["min_files"])
-    by_date = defaultdict(list)
-    for s in series:
-        if is_candidate(s, prof["candidates"]):
-            date = str(s.header.get("StudyDate", ""))
-            by_date[date].append(s)
-    dates = sorted(by_date)
-    if study_date:
-        dates = [study_date] if study_date in by_date else []
+def select(case_folder: Path, prof: dict) -> list:
+    """Series of case_folder to convert, each with .region set to its token. Raises when nothing is selected."""
+    min_files = prof["candidates"]["min_files"]
+    series = read_case_series(case_folder, min_files)
+    if not series:
+        raise ValueError(f"No series folder with at least {min_files} files")
+    table = case_table(series, prof)
+    chosen = apply_rules(table, prof)
+    if chosen.empty:
+        raise ValueError("No series passes the profile's selection")
     picks = []
-    for date in dates:
-        picks += select_study(by_date[date], prof)
-    if not picks:
-        raise ValueError("No suitable axial CT series")
-    picked_dates = {str(s.header.get("StudyDate", "")) for s in picks}
-    max_studies = prof["selection"]["max_studies_per_case"]
-    if len(picked_dates) > max_studies:
-        raise ValueError(f"Number of study dates exceeds max_studies_per_case={max_studies}")
+    for row in chosen.itertuples():
+        row.series.region = row.region
+        picks.append(row.series)
     logging.info("Case %s: %d series selected", case_folder, len(picks))
     return picks
 
 
-def is_candidate(s: Series, candidates: dict) -> bool:
-    """candidates block: Modality listed, no excluded ImageType value, and z positions (an image volume)."""
-    modality = str(s.header.get("Modality", "")).upper()
-    modalities = {m.upper() for m in candidates["modalities"]}
-    if modality not in modalities:
-        return False
-    image_type = [str(x).upper() for x in s.header.get("ImageType", [])]
+def series_facts(s: Series, prof: dict) -> dict:
+    """Table row of one series; the study and region columns start at defaults and case_table sets them."""
+    candidates = prof["candidates"]
+    modalities = [m.upper() for m in candidates["modalities"]]
     excluded = [val.upper() for val in candidates["exclude_image_type"]]
-    if any(val in im for val in excluded for im in image_type):
-        return False
+    modality = str(s.header.get("Modality", "")).upper()
+    image_type = [str(x).upper() for x in s.header.get("ImageType", [])]
+    excluded_type = any(val in im for val in excluded for im in image_type)
     has_z = not math.isnan(s.z0)
-    return has_z
+    row = {
+        "series": s,
+        "date": str(s.header.get("StudyDate", "")),
+        "number": s.header.get("SeriesNumber"),
+        "description": str(s.header.get("SeriesDescription", "")),
+        "modality": modality,
+        "excluded_type": excluded_type,
+        "has_z": has_z,
+        "candidate": modality in modalities and not excluded_type and has_z,
+        "orientation": s.orientation,
+        "kernel": s.kernel_class(prof["kernel_map"]),
+        "phase": s.phase,
+        "contrast": s.contrast,
+        "contrast_in_header": s.contrast_in_header,
+        "t0": s.t0,
+        "t1": s.t1,
+        "study_contrast": False,
+        "zgroup": -1,
+        "region": "",
+        "region_kept": False,
+        "contrast_ok": False,
+        "wants_none": False,
+    }
+    return row
 
 
-def has_contrast(s: Series) -> bool:
-    """This series' own contrast: a Contrast/Bolus tag set, else contrast named in StudyDescription."""
-    given = s.contrast_tagged or s.contrast_given
-    return given
+def case_table(series: list, prof: dict) -> pd.DataFrame:
+    """One row per series of a case with every column the rules read, all filled here: per-series facts, then per
+    study date (candidates only) the study's contrast and the z-group and region rule of its series in a kept orientation."""
+    orientations = prof["selection"]["orientation"]
+    rows = [series_facts(s, prof) for s in series]
+    by_date = defaultdict(list)
+    for row in rows:
+        if row["candidate"]:
+            by_date[row["date"]].append(row)
+    for study in by_date.values():
+        study_contrast = any(row["contrast"] for row in study)
+        for row in study:
+            row["study_contrast"] = study_contrast
+        oriented = [row for row in study if row["orientation"] in orientations]
+        if oriented:
+            set_regions(oriented, prof)
+    table = pd.DataFrame(rows)
+    return table
 
 
-def passes_contrast(s: Series, rules: list) -> bool:
-    """Every regions contrast rule ([] any, [true], [false]) holds for has_contrast(s)."""
-    given = has_contrast(s)
-    passes = all(not rule or given in rule for rule in rules)
-    return passes
+def set_regions(rows: list, prof: dict) -> None:
+    """z-group, region token and the profile's region rule for one study's candidate rows in a kept orientation; one group
+    when the profile lists no regions."""
+    regions = prof["regions"]
+    series = [row["series"] for row in rows]
+    if regions:
+        groups = region_groups(series, prof["selection"]["region_overlap"])
+        segments = group_segments(groups)
+    else:
+        groups = [series]
+        segments = [()]
+    row_of = {id(row["series"]): row for row in rows}
+    for zgroup, (group, segs) in enumerate(zip(groups, segments)):
+        wanted = [seg for seg in segs if seg in regions]
+        rules = [regions[seg]["contrast"] for seg in wanted]
+        for s in group:
+            row = row_of[id(s)]
+            row["zgroup"] = zgroup
+            row["region"] = "".join(segs) or "noregion"
+            row["region_kept"] = not segs or bool(wanted)
+            row["contrast_ok"] = all(not rule or row["contrast"] in rule for rule in rules)
+            row["wants_none"] = any(False in rule for rule in rules)
 
 
-def scan_count(series: list) -> int:
-    """Separate scans among series: AcquisitionTime windows that do not overlap; series without one are not counted."""
-    timed = sorted((s for s in series if not math.isnan(s.t0)), key=lambda s: s.t0)
+SCAN_GAP_S = 5.0  # reconstructions of one scan: same window, or instants < 0.1 s apart (Philips stamps one time per
+                  # series, DAR043 case 1); separate scans: >= ~25 s apart (CPTAC-UCEC C3N-00729 pre/post: 2.5 min)
+
+
+def scan_count(group: pd.DataFrame) -> int:
+    """Separate scans in a group: AcquisitionTime windows (t0, t1) more than SCAN_GAP_S apart; untimed series are not
+    counted."""
+    timed = group.dropna(subset=["t0"]).sort_values("t0")
     count = 0
     end = -math.inf
-    for s in timed:
-        if s.t0 > end:
+    for t0, t1 in zip(timed.t0, timed.t1):
+        if t0 > end + SCAN_GAP_S:
             count += 1
-        end = max(end, s.t1)
+        end = max(end, t1)
     return count
 
 
-def select_study(series: list, prof: dict) -> list:
-    """One study's candidates -> picks: selection.contrast, axial only, then per study or per z-group region:
-    regions keep rule, contrast-tagged series over untagged ones (unless a region rule is [false]), selection.kernels,
-    selection.phase, lowest SeriesNumber; raises when what remains spans separate scans."""
+def apply_rules(table: pd.DataFrame, prof: dict) -> pd.DataFrame:
+    """Profile rules over the case table, in order: candidates, selection.contrast, selection.orientation, regions keep
+    rule, contrast-tagged over untagged (unless a region rule is [false]), selection.kernels, selection.phase, one scan
+    per region, lowest SeriesNumber. One row per pick, by date then z."""
     sel = prof["selection"]
-    regions = prof["regions"]
-    date = series[0].header.get("StudyDate", "")
-    wants_contrast = sel["contrast"] == "required"
-    if sel["contrast"] != "any" and series[0].contrast_given != wants_contrast:
-        logging.info("Study %s skipped: profile contrast=%s", date, sel["contrast"])
-        return []
-    axial = [s for s in series if s.is_axial]
-    if not axial:
-        descs = [s.header.get("SeriesDescription", "") for s in series]
-        raise ValueError(f"No axial CT series in study {date}; series: {descs}")
-    kernels = {s.kernel_class(prof["kernel_map"]) for s in axial}
-    unknown = sorted(k for k in kernels if k.startswith("unknown:"))
+    df = table[table.candidate]
+    if sel["contrast"] != "any":
+        wants_contrast = sel["contrast"] == "required"
+        df = df[df.study_contrast == wants_contrast]
+    df = df[df.orientation.isin(sel["orientation"])]
+    unknown = sorted(set(df.kernel[df.kernel.str.startswith("unknown:")]))
     if unknown:
-        logging.warning("Study %s: kernels not in kernels.yaml: %s", date, unknown)
-    if regions:
-        groups = region_groups(axial, sel["region_overlap"])
-        segments = group_segments(groups)
-    else:
-        groups = [axial]
-        segments = [()]
-    picks = []
-    for group, segs in zip(groups, segments):
-        rules = []
-        if segs:
-            wanted = [seg for seg in segs if seg in regions]
-            if not wanted:
-                continue
-            rules = [regions[seg]["contrast"] for seg in wanted]
-            group = [s for s in group if passes_contrast(s, rules)]
-        wants_none = any(False in rule for rule in rules)
-        if not wants_none:
-            tagged = [s for s in group if s.contrast_tagged]
-            group = tagged or group
-        kept = [s for s in group if sel["kernels"] == "any" or s.kernel_class(prof["kernel_map"]) in sel["kernels"]]
-        routine = [s for s in kept if s.phase == "routine"]
-        routine_or_kept = routine or kept
-        pools = {"prefer_routine": routine_or_kept, "routine_only": routine, "any": kept}
-        pool = pools[sel["phase"]]
-        if not pool:
-            continue
-        if regions and scan_count(pool) > 1:  # without regions the pool is the whole study, not one region
-            descs = [(s.header.get("SeriesDescription", ""), int(s.header.SeriesNumber)) for s in pool]
-            raise ValueError(f"Study {date}, region {token(segs)}: separate scans (AcquisitionTime) that no contrast tag "
-                             f"or phase word tells apart (SeriesDescription, SeriesNumber): {descs}")
-        pick = min(pool, key=lambda s: int(s.header.SeriesNumber))
-        pick.region = segs
-        picks.append(pick)
+        logging.warning("Kernels not in kernels.yaml: %s", unknown)
+    df = df[df.region_kept & df.contrast_ok]
+    group_has_header_contrast = df.groupby(KEY)["contrast_in_header"].transform("any")
+    df = df[df.contrast_in_header | ~group_has_header_contrast | df.wants_none]
+    if sel["kernels"] != "any":
+        df = df[df.kernel.isin(sel["kernels"])]
+    routine = df.phase == "routine"
+    has_routine = routine.groupby([df.date, df.zgroup]).transform("any")
+    phase_keep = {"prefer_routine": routine | ~has_routine, "routine_only": routine, "any": routine | ~routine}
+    df = df[phase_keep[sel["phase"]]]
+    if prof["regions"]:  # without regions a group is the whole study, not one region
+        for _, group in df.groupby(KEY):
+            if scan_count(group) > 1:
+                found = list(zip(group.description, group.number))
+                raise ValueError(f"Study {group.date.iloc[0]}, region {group.region.iloc[0]}: separate scans "
+                                 f"(AcquisitionTime) that no contrast tag or phase word tells apart "
+                                 f"(SeriesDescription, SeriesNumber): {found}")
+    by_number = df.sort_values("number", kind="stable")
+    picks = by_number.groupby(KEY).head(1)
+    picks = picks.sort_values(KEY)
     return picks

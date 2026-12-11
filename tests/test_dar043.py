@@ -102,7 +102,8 @@ def test_multiprocess_summary_rerun_and_source(tmp_path):
     assert summary.loc['test_000001', 'SeriesDescription'] == 'axial corrected'
     assert summary.loc['test_000001', 'source_file_count'] == '2'
     assert summary.loc['test_000001', 'SliceThickness'] == '1.0'
-    for case in ['000002', '000003', '000004']:
+    assert summary.loc['test_000002', 'output'] == 'test_000002_20250101.nii.gz;test_000002_20250201.nii.gz'
+    for case in ['000003', '000004']:
         assert summary.loc['test_'+case, 'reason']
     output = tmp_path/'out'/'images'/'test_000001_20250101.nii.gz'
     before = output.stat().st_mtime_ns

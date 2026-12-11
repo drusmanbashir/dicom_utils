@@ -9,11 +9,12 @@ from dicom_utils.regions import SEGMENTS
 PROFILES = Path(__file__).parent / "files" / "profiles"
 SCHEMA = {
     "candidates": {"modalities", "exclude_image_type", "min_files"},
-    "selection": {"max_studies_per_case", "region_overlap", "kernels", "contrast", "phase"},
+    "selection": {"orientation", "region_overlap", "kernels", "contrast", "phase"},
     "regions": None,  # subset of regions.SEGMENTS, each {contrast}
     "output": {"filename", "ext"},
 }
 CHOICES = {"contrast": {"any", "required", "none"}, "phase": {"prefer_routine", "routine_only", "any"}}
+ORIENTATIONS = {"axial", "coronal", "sagittal"}
 
 
 def load_profile(profile="default") -> dict:
@@ -32,6 +33,8 @@ def load_profile(profile="default") -> dict:
     for key, allowed in CHOICES.items():
         if sel[key] not in allowed:
             raise ValueError(f"profile selection.{key}={sel[key]!r}, expected one of {sorted(allowed)}")
+    if not sel["orientation"] or not set(sel["orientation"]) <= ORIENTATIONS:
+        raise ValueError(f"profile selection.orientation={sel['orientation']!r}, expected a non-empty subset of {sorted(ORIENTATIONS)}")
     kernels = yaml.safe_load((PROFILES / "kernels.yaml").read_text())
     if sel["kernels"] != "any" and not set(sel["kernels"]) <= set(kernels["classes"]):
         raise ValueError(f"profile selection.kernels={sel['kernels']!r}, expected 'any' or a subset of {kernels['classes']}")

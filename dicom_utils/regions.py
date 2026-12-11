@@ -100,8 +100,3 @@ def group_segments(groups: list) -> list:
         out.append(segments)
     return out
 
-
-def token(segments: tuple) -> str:
-    """File-name token, e.g. ('chest', 'abdomen') -> 'chestabdomen'; 'noregion' when empty."""
-    joined = "".join(segments) or "noregion"
-    return joined

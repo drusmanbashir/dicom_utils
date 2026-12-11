@@ -16,7 +16,6 @@ from dicom_utils.dcm_tags import translate_tag
 from fastcore.basics import Union
 from dicom_utils.helpers import delete_unwanted_files_folders
 from dicom_utils.profiles import load_profile
-from dicom_utils.regions import token
 from dicom_utils.series import read_series
 from dicom_utils.series_selection import select
 from pydicom import dcmread
@@ -51,8 +50,9 @@ class DCMDatasetToSITK:
         if starting_ind=None, no names are generated. Instead folder names are used as unique ids
         """
         self.dataset_name = dataset_name
-        self.input_folder = input_folder
-        self.output_folder = output_folder
+        self.input_folder = Path(input_folder)
+        self.output_folder = Path(output_folder) if output_folder else self.input_folder / "sitk/images"
+        self.cases_summary_fn = self.output_folder.parent / "cases_summary.csv"
         self.starting_ind = starting_ind
         self.profile = load_profile(profile)
         self.rename_sitk = True if isinstance(starting_ind, int) else False
@@ -177,29 +177,6 @@ class DCMDatasetToSITK:
                     "output": "", "SeriesInstanceUID": "", "SeriesDescription": "", "SliceThickness": "",
                     "source_file_count": ""}
 
-    @property
-    def cases_summary_fn(self) -> Path:
-        return self.output_folder.parent / "cases_summary.csv"
-
-    @property
-    def input_folder(self) -> Path:
-        return self._input_folder
-
-    @input_folder.setter
-    def input_folder(self, value) -> None:
-        self._input_folder = Path(value)
-
-    @property
-    def output_folder(self) -> Path:
-        return self._output_folder
-
-    @output_folder.setter
-    def output_folder(self, value) -> None:
-        if value:
-            self._output_folder = Path(value)
-        else:
-            self._output_folder = self.input_folder/ ("sitk/images")
-
 
 class DCMCaseToSITK:
     def __init__(
@@ -209,19 +186,23 @@ class DCMCaseToSITK:
         output_folder,
         case_id=None,
         profile="default",
-        study_date: Union[None, str] = None,
     ):
-        """Convert the series of one case folder that the profile selects; profile is a name, .yaml path or dict."""
+        """Convert the series of one case folder that the profile selects; profile is a name, .yaml path or dict.
+
+        case_id is '<dataset_name>_<case>' with no '_' in <case>; default: <case> is the folder name without '_'."""
         case_folder = Path(case_folder)
         output_folder = Path(output_folder)
         if not case_id:
-            case_id = case_folder.name
+            case = case_folder.name.replace("_", "")
+            case_id = f"{dataset_name}_{case}"
+        project, _, case = case_id.partition("_")
+        if project != dataset_name or not case or "_" in case:
+            raise ValueError(f"case_id {case_id!r}: expected '{dataset_name}_<case>' with no '_' in <case>")
         self.dataset_name = dataset_name
         self.case_folder = case_folder
         self.output_folder = output_folder
         self.case_id = case_id
         self.profile = load_profile(profile)
-        self.study_date = study_date
         if not self.output_folder.exists():
             os.makedirs(self.output_folder)
 
@@ -236,13 +217,13 @@ class DCMCaseToSITK:
         keywords = fields - {"case_id", "project", "region"}
         paths = []
         for s in series:
-            values = {k: translate_tag(s.header, k) for k in keywords}
-            stem = template.format(case_id=self.case_id, project=self.dataset_name, region=token(s.region), **values)
+            values = {k: translate_tag(k, getattr(s.header, k)) for k in keywords}
+            stem = template.format(case_id=self.case_id, project=self.dataset_name, region=s.region, **values)
             paths.append(self.output_folder / (stem + ext))
         for path in set(paths):
             hits = [s for s, p in zip(series, paths) if p == path]
             if len(hits) > 1:
-                found = [(token(s.region), s.header.get("SeriesDescription", ""), int(s.header.SeriesNumber)) for s in hits]
+                found = [(s.region, s.header.get("SeriesDescription", ""), int(s.header.SeriesNumber)) for s in hits]
                 raise ValueError(
                     f"Output {path.name} would be written by {len(hits)} series (region, SeriesDescription, SeriesNumber): "
                     f"{found}. Multiple region hits: put {{region}} in output.filename, or list fewer regions"
@@ -250,10 +231,14 @@ class DCMCaseToSITK:
         return paths
 
     def process(self, overwrite=False) -> dict:
-        picks = select(self.case_folder, self.profile, self.study_date)
+        picks = select(self.case_folder, self.profile)
         paths = self.output_paths(picks)
         all_skipped = all(path.exists() and not overwrite for path in paths)
-        counts = self.process_all_series(picks, paths, overwrite)
+        self.output_names = paths
+        counts = []
+        for s, path in zip(picks, paths):
+            print("Processing folder {}".format(s.folder))
+            counts.append(s.to_sitk(path, overwrite=overwrite))
         result = {
             "status": "skipped" if all_skipped else "converted",
             "reason": "Output already exists" if all_skipped else "",
@@ -264,15 +249,6 @@ class DCMCaseToSITK:
             "source_file_count": ";".join(str(n) for n in counts),
         }
         return result
-
-    def process_all_series(self, series: list, paths: list, overwrite) -> list:
-        """Convert each series to its path; DICOM file count per series."""
-        self.output_names = paths
-        counts = []
-        for s, path in zip(series, paths):
-            print("Processing folder {}".format(s.folder))
-            counts.append(s.to_sitk(path, overwrite=overwrite))
-        return counts
 
 
 def mp_cleanup_folders(folder) -> None:
@@ -296,6 +272,73 @@ class LITQToSITK(DCMDatasetToSITK):
 # %%
 
 if __name__ == "__main__":
+#SECTION:-------------------- series_selection rewrite: case table + rules, real studies, two dates per case --------------
+    # Real studies in DEMO: k3_cap (20260320), k5_cap_lcad (20260318), tcia/* (CPTAC, CC BY 4.0, one date each).
+    # Two-date cases are built under MULTI as per-file symlinks to series of two different studies.
+    from dicom_utils.series import read_case_series
+    from dicom_utils.series_selection import apply_rules, case_table, select
+
+    DEMO = Path("/s/agent_rw/tmp/series_selection_demo")
+    MULTI = DEMO / "multidate"
+    MOUT = DEMO / "out" / "multidate"
+    PDEF = load_profile("default")
+    P43 = load_profile("dar043")
+    COLS = ["date", "zgroup", "region", "number", "description", "candidate", "orientation", "kernel", "phase",
+            "contrast", "contrast_in_header", "study_contrast", "region_kept", "contrast_ok"]
+
+    def link_case(dest, study_folders):
+        """Case folder dest holding every series folder of study_folders, each as per-file symlinks."""
+        for study in study_folders:
+            for src in sorted(p for p in study.iterdir() if p.is_dir()):
+                sub = dest / f"{study.name}_{src.name}"
+                sub.mkdir(parents=True, exist_ok=True)
+                for f in src.iterdir():
+                    link = sub / f.name
+                    if not link.exists():
+                        link.symlink_to(f)
+        return dest
+
+# %%
+    # One real study, dar043: the full table, then what the rules keep (expect CHEST s5 + ABD/PEL s9, not ABDOMEN s2).
+    case_folder = DEMO / "tcia" / "CPTAC-UCEC_C3N-00729"
+    T = case_table(read_case_series(case_folder, P43["candidates"]["min_files"]), P43)
+    T[COLS]
+
+# %%
+    apply_rules(T, P43)[COLS]
+
+# %%
+    # Two dates, default profile: k3_cap + k5_cap_lcad in one case -> one pick per date.
+    case_k = link_case(MULTI / "k3_k5", [DEMO / "k3_cap", DEMO / "k5_cap_lcad"])
+    TK = case_table(read_case_series(case_k, PDEF["candidates"]["min_files"]), PDEF)
+    TK[COLS]
+
+# %%
+    apply_rules(TK, PDEF)[COLS]  # 20260318 CAP 1.5mm s4, 20260320 CAP PV 1.50 Br40 s2
+
+# %%
+    C = DCMCaseToSITK("multi", case_k, MOUT / "images", profile="default")
+    C.process(overwrite=True)["output"]  # multi_k3k5_20260318_cap15mm + multi_k3k5_20260320_cappv150br40
+
+# %%
+    # Two dates, dar043, same regions on both dates: C3N-00194 (20090814) + C3N-01510 (20100401).
+    case_t = link_case(MULTI / "c00194_c01510", [DEMO / "tcia" / "CPTAC-CCRCC_C3N-00194", DEMO / "tcia" / "CPTAC-UCEC_C3N-01510"])
+    TT = case_table(read_case_series(case_t, P43["candidates"]["min_files"]), P43)
+    apply_rules(TT, P43)[COLS]  # chest + abdomenpelvis on each date
+
+# %%
+    C = DCMCaseToSITK("multi", case_t, MOUT / "images", profile="dar043")
+    C.process(overwrite=True)["output"]  # _20090814_chest, _20090814_abdomenpelvis, _20100401_chest, _20100401_abdomenpelvis
+
+# %%
+    # Dataset wrapper over both two-date cases: one cases_summary row each, ';'-joined outputs in date order.
+    D = DCMDatasetToSITK("multi", MULTI, MOUT / "dataset" / "images", starting_ind=None, profile="default")
+    D.create_cases_summary()
+    D.save_cases_summary()
+    D.process_all_cases(debug=True, overwrite=True)
+    pd.read_csv(D.cases_summary_fn, dtype=str)[["case_folder", "status", "reason", "output"]]
+
+# %%
 #SECTION:-------------------- TCIA real CAP studies, dar043: one NIfTI per region? ----------------------------------------
     # Public CPTAC CT studies (CC BY 4.0), one folder per series, from the NBIA API (getSeries / getImage).
     # StudyDescription names contrast in all five. Topograms (<10 files) fall below min_files.
@@ -313,37 +356,37 @@ if __name__ == "__main__":
 
     def series_table(case_folder):
         return pd.DataFrame([dict(folder=s.folder.name, axial=s.is_axial, z0=s.z0, z1=s.z1, nfiles=s.nfiles,
-                                  words=from_words(s.header), phase=s.phase, tagged=s.contrast_tagged, t0=s.t0, t1=s.t1)
+                                  words=from_words(s.header), phase=s.phase, contrast_in_header=s.contrast_in_header, t0=s.t0, t1=s.t1)
                              for s in read_case_series(case_folder, P43["candidates"]["min_files"])])
 
 # %%
     case_folder = TCIA / "CPTAC-CCRCC_C3N-00194"
     series_table(case_folder)
-    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, case_id=case_folder.name, profile="dar043")
+    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, profile="dar043")
     C.process(overwrite=True)["output"]  # _chest (CHEST B40f) + _abdomenpelvis (ABD/PEL B40f)
 
 # %%
     case_folder = TCIA / "CPTAC-UCEC_C3L-01925"
     series_table(case_folder)
-    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, case_id=case_folder.name, profile="dar043")
+    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, profile="dar043")
     C.process(overwrite=True)["output"]  # _chest + _abdomenpelvis
 
 # %%
     case_folder = TCIA / "CPTAC-UCEC_C3N-00729"
     series_table(case_folder)
-    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, case_id=case_folder.name, profile="dar043")
+    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, profile="dar043")
     C.process(overwrite=True)["output"]  # _chest + _abdomenpelvis: ABD/PEL s9 (Isovue tagged) over pre-contrast ABDOMEN s2
 
 # %%
     case_folder = TCIA / "CPTAC-UCEC_C3N-01510"
     series_table(case_folder)
-    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, case_id=case_folder.name, profile="dar043")
+    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, profile="dar043")
     C.process(overwrite=True)["output"]  # _chest + _abdomenpelvis
 
 # %%
     case_folder = TCIA / "CPTAC-UCEC_C3N-03044"
     series_table(case_folder)
-    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, case_id=case_folder.name, profile="dar043")
+    C = DCMCaseToSITK("dar043", case_folder, TOUT / case_folder.name, profile="dar043")
     C.process(overwrite=True)["output"]  # one file _chestabdomenpelvis (C/A/P): all axial series share one z-group
 
 # %%
@@ -393,7 +436,7 @@ if __name__ == "__main__":
 #SECTION:-------------------- series parser: k3_cap, one series folder at a time -----------------------------------------
     case_folder = Path("/s/agent_rw/tmp/series_selection_demo/k3_cap")
     from dicom_utils.series import read_case_series
-    from dicom_utils.series_selection import is_candidate, select, select_study
+    from dicom_utils.series_selection import apply_rules, case_table, select
     prof = load_profile("default")
     case_series = read_case_series(case_folder, prof["candidates"]["min_files"])
     [s.folder.name for s in case_series]
@@ -405,7 +448,7 @@ if __name__ == "__main__":
     s.kernel_class(prof["kernel_map"])
 
 # %%
-    is_candidate(s, prof["candidates"])  # False: dropped before selection
+    case_table([s], prof).candidate  # False: dropped before selection
 
 # %%
     s = case_series[2]  # change the index to step to another series
@@ -505,15 +548,16 @@ if __name__ == "__main__":
 
 # %%
 #SECTION:-------------------- select_study: one pick per study (or per region), lowest SeriesNumber ------------------------
-    k3_candidates = [s for s in k3.values() if is_candidate(s, PROF["candidates"])]
-    [s.folder.name for s in k3_candidates if s.is_axial]
-    [s.folder.name for s in select_study(k3_candidates, PROF)]
+    k3_table = case_table(list(k3.values()), PROF)
+    [s.folder.name for s in k3_table[k3_table.candidate & (k3_table.orientation == "axial")].series]
+    [s.folder.name for s in apply_rules(k3_table, PROF).series]
 
 # %%
-    [s.folder.name for s in select_study(list(k5.values()), PROF)]  # lung + soft kernels: lowest SeriesNumber (CAP s4)
+    [s.folder.name for s in apply_rules(case_table(list(k5.values()), PROF), PROF).series]  # lung + soft kernels: lowest SeriesNumber (CAP s4)
 
 # %%
-    [s.folder.name for s in select_study([chest, abdo, b], load_profile("dar043"))]  # regions listed -> one pick per kept region
+    P43 = load_profile("dar043")
+    [s.folder.name for s in apply_rules(case_table([chest, abdo, b], P43), P43).series]  # regions listed -> one pick per kept region
 
 # %%
 #SECTION:-------------------- hcc011: phases ------------------------------------------------------------------------------
@@ -521,7 +565,7 @@ if __name__ == "__main__":
     table(hcc.values())
 
 # %%
-    [s.folder.name for s in select_study(list(hcc.values()), PROF)]  # PRE LIVER s2: 'PRE' reads routine (D5)
+    [s.folder.name for s in apply_rules(case_table(list(hcc.values()), PROF), PROF).series]  # PRE LIVER s2: 'PRE' reads routine (D5)
 
 # %%
 #SECTION:-------------------- whole path as DCMCaseToSITK.process runs it ---------------------------------------------------

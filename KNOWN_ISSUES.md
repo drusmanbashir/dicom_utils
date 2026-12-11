@@ -4,7 +4,7 @@
 |---|---|---|---|
 | D1 | `LITQToSITK` callers pass arguments no constructor accepts. | `dicom_utils/litq.py:20` passes `rename_sitk=True, start_ind=10`; `DCMDatasetToSITK.__init__` has neither. | Open: delete the class and `litq.py`, or fix. |
 | D2 | MAR as a selection split and profile key (`selection.mar`). | — | Closed: dropped; MAR plays no part in selection. |
-| D3 | One series per study / region. | `series_selection.select_study`: one per study (empty `regions`) or per z-group region, lowest SeriesNumber after kernel and phase filters; clashing output names fail the case. | Closed (provisional tie-break: lowest SeriesNumber, no thickness or kernel preference). |
+| D3 | One series per study / region. | `series_selection.apply_rules`: one per study (empty `regions`) or per z-group region, lowest SeriesNumber after kernel and phase filters; clashing output names fail the case. | Closed (provisional tie-break: lowest SeriesNumber, no thickness or kernel preference). |
 | D4 | A word-named lowest z-group keeps its word token: Flash "Abdomen 0.75 I30f" in a CAP study reads `abdomen`, not `abdomenpelvis`, so a pelvis-only profile misses it. | `dicom_utils/regions.py` `group_segments`; series_selection.md rule 3. | Accepted for now (pelvis-only rarely used). |
 | D5 | `Series.phase` patterns are unvalidated; "PRE" is not matched as unenhanced. | HCC_011 "PRE LIVER" is classed routine (`/s/agent_rw/tmp/series_selection_demo/hcc011_liver`). Validation needs AcquisitionTime order (D4). | Open. |
 | D6 | Kernel classes finer than lung/body/localiser. | `files/profiles/kernels.yaml` v1 holds only what `files/dar043_series_descriptions.csv` proves. | Open ruling (smooth/standard/bone/vascular/head) or a vendor source. |

@@ -60,12 +60,6 @@ def delete_unwanted_files_folders(
                 else:
                     shutil.rmtree(dirr)
 
-def process_attr(func):
-    def _inner(obj,val):
-        res = getattr(obj,val)
-        return func(val,res)
-    return _inner
-
 def kate_style(fldr):
     fldrs = list(fldr.glob("*"))
     for fl in fldrs:

@@ -1,42 +1,21 @@
+"""Output-name values from DICOM tags: cleaned for file names, a placeholder when empty."""
+
 import re
 
-import ipdb
-from dicom_utils.helpers import *
-tr = ipdb.set_trace
+PLACEHOLDERS = {"StudyDate": "nodate", "SliceThickness": "", "StudyDescription": "nodesc", "SeriesDescription": "nodesc"}
 
-no_change = lambda inpt:  inpt
-st = lambda inpt: 'st'+inpt.replace(".","")
-def human_readable_desc(text):
-    unwanted_chars = ["/", "\\", ".", " ","+"]
-    for ch in unwanted_chars:
-        if ch in text:
-            text = text.replace(ch, "")
-    return text.lower()
 
-series_desc = lambda inpt: re.sub(r"[^a-z0-9]", "", inpt.lower()) or "nodesc"
-
-_TRANSLATORS = {
-    'StudyDate': no_change,
-    'SeriesDescription': series_desc,
-    'SliceThickness': st,
-    'StudyDescription':human_readable_desc
-}
-_PLACEHOLDERS = {
-   
-    'StudyDate': 'nodate',
-    'SliceThickness': '',
-    'StudyDescription': 'nodesc',
-    'SeriesDescription': 'nodesc',
-}
-
-@process_attr
-def translate_tag(tag,val):
+def translate_tag(tag: str, val) -> str:
+    """Value val of DICOM keyword tag as a file-name part; PLACEHOLDERS[tag] when empty."""
     val = str(val)
-    if len(val)>0:
-        if tag in _TRANSLATORS:
-            return  _TRANSLATORS[tag](val)
-        else: return  val
-    else: return _PLACEHOLDERS[tag]
-    
-
-
+    if not val:
+        return PLACEHOLDERS[tag]
+    if tag == "SeriesDescription":
+        cleaned = re.sub(r"[^a-z0-9]", "", val.lower()) or "nodesc"
+    elif tag == "StudyDescription":
+        cleaned = re.sub(r"[/\\. +]", "", val).lower()
+    elif tag == "SliceThickness":
+        cleaned = "st" + val.replace(".", "")
+    else:
+        cleaned = val
+    return cleaned

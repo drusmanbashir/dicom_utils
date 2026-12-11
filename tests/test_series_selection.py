@@ -102,8 +102,7 @@ def test_shared_output_name_fails(tmp_path):
     assert 'test_000018_20250101_bodybody10.nii.gz would be written by 2 series' in row.reason
 
 
-def test_two_study_dates_still_limited(tmp_path):
+def test_two_study_dates_one_file_each(tmp_path):
     series(tmp_path/'input'/'000002'/'a', date='20250101')
     series(tmp_path/'input'/'000002'/'b', date='20250201')
-    assert convert(tmp_path, {}) == []
-    assert 'study dates' in pd.read_csv(tmp_path/'out'/'cases_summary.csv', dtype=str).iloc[0].reason
+    assert convert(tmp_path, {}) == ['test_000002_20250101_axial.nii.gz', 'test_000002_20250201_axial.nii.gz']
