@@ -39,3 +39,4 @@ ipython_config.py
 tmp/
 tmp*/
 .cache/
+scratch/
