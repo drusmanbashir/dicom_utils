@@ -1,0 +1,285 @@
+study_description,series_description,vendor,modality,image_type,slice_thickness_mm,kernel,contrast_agent,n_series
+CT Abdomen and pelvis with contrast,,,PR,,,,,29
+CT Chest,,,PR,,,,,22
+CT Chest with contrast,,,PR,,,,,13
+CT Chest/Abdomen + Contrast,,,PR,,,,,11
+CT Chest/Abdomen/Pelvis + Contrast,,,PR,,,,,57
+CT Abdomen and pelvis with contrast,MEDRAD Injection Images,"Bayer Medical Care, Inc. Certegra",CT,DERIVED\SECONDARY,,,,2
+CT Chest/Abdomen + Contrast,MEDRAD Injection Images,"Bayer Medical Care, Inc. Certegra",CT,DERIVED\SECONDARY,,,,6
+CT Chest/Abdomen/Pelvis + Contrast,MEDRAD Injection Images,"Bayer Medical Care, Inc. Certegra",CT,DERIVED\SECONDARY,,,,8
+CT Abdomen and pelvis with contrast,2,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\LOCALIZER,2,FL04,,7
+CT Chest,2,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\LOCALIZER,2,FL04,,6
+CT Chest with contrast,2,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\LOCALIZER,2,FL04,,4
+CT Chest/Abdomen/Pelvis + Contrast,2,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\LOCALIZER,2,FL04,,4
+CT Chest,5,Canon Medical Systems Aquilion ONE,CT,DERIVED\SECONDARY,,,,2
+CT Abdomen and pelvis with contrast,5 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\SECONDARY,,,CE,5
+CT Chest,5 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\SECONDARY,,,CE,1
+CT Chest with contrast,5 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\SECONDARY,,,CE,3
+CT Chest/Abdomen/Pelvis + Contrast,5 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\SECONDARY,,,CE,3
+CT Chest,Body Body 1.0,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,BODY_SHARP,,2
+CT Abdomen and pelvis with contrast,Body Body 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,BODY_SHARP,CE,5
+CT Chest,Body Body 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,BODY_SHARP,CE,1
+CT Chest with contrast,Body Body 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,BODY_SHARP,CE,3
+CT Chest/Abdomen/Pelvis + Contrast,Body Body 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,BODY_SHARP,CE,6
+CT Chest,Body Body 3.000,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,BODY_SHARP,,4
+CT Abdomen and pelvis with contrast,Body Body 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,BODY_SHARP,CE,10
+CT Chest,Body Body 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,BODY_SHARP,CE,2
+CT Chest with contrast,Body Body 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,BODY_SHARP,CE,6
+CT Chest/Abdomen/Pelvis + Contrast,Body Body 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,BODY_SHARP,CE,12
+CT Chest,HRCT Lung 1.0,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,,2
+CT Chest,HRCT Lung 3.000,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,LUNG,,4
+CT Chest,Lung Lung 1.0,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,,2
+CT Abdomen and pelvis with contrast,Lung Lung 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,CE,5
+CT Chest,Lung Lung 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,CE,1
+CT Chest with contrast,Lung Lung 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,CE,3
+CT Chest/Abdomen/Pelvis + Contrast,Lung Lung 1.0 CE,Canon Medical Systems Aquilion ONE,CT,ORIGINAL\PRIMARY\AXIAL,1,LUNG,CE,3
+CT Chest,Lung Lung 3.000,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,LUNG,,4
+CT Chest,Lung Lung 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,LUNG,CE,2
+CT Chest with contrast,Lung Lung 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,LUNG,CE,6
+CT Chest/Abdomen/Pelvis + Contrast,Lung Lung 3.000 CE,Canon Medical Systems Aquilion ONE,CT,DERIVED\PRIMARY\MPR,3,LUNG,CE,6
+CT Abdomen and pelvis with contrast,Rigid - Fast,Mirada Medical Ltd Mirada Registration Server,REG,,,,,34
+CT Chest,Rigid - Fast,Mirada Medical Ltd Mirada Registration Server,REG,,,,,27
+CT Chest with contrast,Rigid - Fast,Mirada Medical Ltd Mirada Registration Server,REG,,,,,8
+CT Chest/Abdomen + Contrast,Rigid - Fast,Mirada Medical Ltd Mirada Registration Server,REG,,,,,18
+CT Chest/Abdomen/Pelvis + Contrast,Rigid - Fast,Mirada Medical Ltd Mirada Registration Server,REG,,,,,36
+CT Abdomen and pelvis with contrast,,Philips Incisive CT,CT,ORIGINAL\PRIMARY\LOCALIZER,,,,10
+CT Chest,,Philips Incisive CT,CT,ORIGINAL\PRIMARY\LOCALIZER,,,,5
+CT Chest with contrast,,Philips Incisive CT,CT,ORIGINAL\PRIMARY\LOCALIZER,,,,6
+CT Chest/Abdomen + Contrast,,Philips Incisive CT,CT,ORIGINAL\PRIMARY\LOCALIZER,,,,1
+CT Chest/Abdomen/Pelvis + Contrast,,Philips Incisive CT,CT,ORIGINAL\PRIMARY\LOCALIZER,,,,14
+CT Chest,1.5/1 Lung recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,YB,,2
+CT Chest,1.5/1 Lung recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,YB,C+,3
+CT Chest with contrast,1.5/1 Lung recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,YB,C+,7
+CT Chest,1.5/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,,2
+CT Chest,1.5/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,3
+CT Chest with contrast,1.5/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,7
+CT Abdomen and pelvis with contrast,1/1 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1,B,C+,1
+CT Chest/Abdomen + Contrast,1/1 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,1/1 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1,B,C+,14
+CT Chest,3/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,,2
+CT Chest,3/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,3
+CT Chest with contrast,3/1 recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,7
+CT Chest/Abdomen + Contrast,3/2 Lung,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,YB,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,3/2 Lung,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,YB,C+,14
+CT Abdomen and pelvis with contrast,3/2 Recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,,1
+CT Abdomen and pelvis with contrast,3/2 Recons,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,8
+CT Abdomen and pelvis with contrast,3/2 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,1
+CT Chest/Abdomen + Contrast,3/2 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,3/2 Soft,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,3,B,C+,14
+CT Abdomen and pelvis with contrast,CAP COR MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,CAP COR MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,CAP SAG MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,CAP SAG MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest with contrast,CHEST COR MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,2
+CT Chest with contrast,CHEST SAG MPR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,2
+CT Abdomen and pelvis with contrast,COR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,COR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest with contrast,COR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,COR,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,COR PV RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,COR RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Chest with contrast,COR RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,0.885,B,C+,1
+CT Abdomen and pelvis with contrast,COR RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,3
+CT Chest with contrast,COR RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,COR RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,6
+CT Chest/Abdomen + Contrast,CORONAL,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,CORONAL  RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Abdomen and pelvis with contrast,CORONAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Abdomen and pelvis with contrast,CORONAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,2
+CT Chest with contrast,CORONAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,2
+CT Chest/Abdomen/Pelvis + Contrast,CORONAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,3
+CT Chest/Abdomen/Pelvis + Contrast,CORONAL RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,Dose Info,Philips Incisive CT,CT,DERIVED\SECONDARY\DOSE_INFO,,,,9
+CT Chest,Dose Info,Philips Incisive CT,CT,DERIVED\SECONDARY\DOSE_INFO,,,,5
+CT Chest with contrast,Dose Info,Philips Incisive CT,CT,DERIVED\SECONDARY\DOSE_INFO,,,,7
+CT Chest/Abdomen + Contrast,Dose Info,Philips Incisive CT,CT,DERIVED\SECONDARY\DOSE_INFO,,,,1
+CT Chest/Abdomen/Pelvis + Contrast,Dose Info,Philips Incisive CT,CT,DERIVED\SECONDARY\DOSE_INFO,,,,14
+CT Abdomen and pelvis with contrast,Non O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,1
+CT Chest,Non O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,,1
+CT Chest/Abdomen/Pelvis + Contrast,Non O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,1
+CT Abdomen and pelvis with contrast,O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,1
+CT Chest,O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,,1
+CT Chest/Abdomen/Pelvis + Contrast,O-MAR Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,1
+CT Abdomen and pelvis with contrast,SAG,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,SAG,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest with contrast,SAG,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,SAG,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,SAG PV RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,SAG RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Chest with contrast,SAG RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,0.885,B,C+,1
+CT Abdomen and pelvis with contrast,SAG RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,3
+CT Chest with contrast,SAG RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,SAG RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,6
+CT Abdomen and pelvis with contrast,SAGITTAL,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen + Contrast,SAGITTAL,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,SAGITTAL  RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Abdomen and pelvis with contrast,SAGITTAL  RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest with contrast,SAGITTAL  RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,SAGITTAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,,1
+CT Chest with contrast,SAGITTAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,SAGITTAL RECON,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,3
+CT Chest/Abdomen/Pelvis + Contrast,SAGITTAL RECONS,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,,1
+CT Abdomen and pelvis with contrast,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,8
+CT Chest,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,,1
+CT Chest,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,3
+CT Chest with contrast,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,7
+CT Chest/Abdomen + Contrast,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,Source,Philips Incisive CT,CT,ORIGINAL\PRIMARY\AXIAL\HELICAL,1.5,B,C+,13
+CT Chest/Abdomen/Pelvis + Contrast,cor mpr,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,cor soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,cor soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,cor soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,coronal mpr,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,sag mpr,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,sag mpr,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,sag soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest,sag soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Chest/Abdomen/Pelvis + Contrast,sag soft,Philips Incisive CT,CT,DERIVED\SECONDARY\AXIAL\MPR,2,B,C+,1
+CT Abdomen and pelvis with contrast,Dose SR,Philips Incisive CT,SR,,,,,9
+CT Chest,Dose SR,Philips Incisive CT,SR,,,,,5
+CT Chest with contrast,Dose SR,Philips Incisive CT,SR,,,,,7
+CT Chest/Abdomen + Contrast,Dose SR,Philips Incisive CT,SR,,,,,1
+CT Chest/Abdomen/Pelvis + Contrast,Dose SR,Philips Incisive CT,SR,,,,,14
+CT Abdomen and pelvis with contrast,Abd  CAP  5.0  Br38,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,Br38f,,1
+CT Chest/Abdomen/Pelvis + Contrast,Abd  CAP  5.0  Br38,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,Br38f,,1
+CT Chest/Abdomen/Pelvis + Contrast,Abd  CAP  5.0  Br38,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,Br38f,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,Abd  CAP  5.0  Br38 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,Br38f,Omnipaque,1
+CT Abdomen and pelvis with contrast,Abdo  Pelvis  1.5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I26f\3,,2
+CT Abdomen and pelvis with contrast,Abdo  Pelvis  5.0,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,2
+CT Chest/Abdomen + Contrast,Abdo/Pelvis 5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,4
+CT Chest/Abdomen/Pelvis + Contrast,Abdo/Pelvis 5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,1
+CT Abdomen and pelvis with contrast,Abdomen  1.5  Br38  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Br38f\3,Omnipaque,3
+CT Abdomen and pelvis with contrast,Abdomen  1.5  Br38  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Br38f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,Abdomen  2.0  MPR  cor,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Br38f\3,Omnipaque,4
+CT Abdomen and pelvis with contrast,Abdomen  2.0  MPR  sag,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Br38f\3,Omnipaque,4
+CT Abdomen and pelvis with contrast,Abdomen  3.0  Br38  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Br38f\3,Omnipaque,4
+CT Chest/Abdomen/Pelvis + Contrast,Arterial  1.5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I26f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Arterial  5.0,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,1
+CT Chest/Abdomen + Contrast,CA  1.5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I26f\3,,2
+CT Chest/Abdomen + Contrast,CA 5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,2
+CT Chest/Abdomen + Contrast,CA Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,1
+CT Chest/Abdomen + Contrast,CA Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\LOCALIZER\CT_SOM5 MPR,2,B40f,,1
+CT Chest/Abdomen + Contrast,CA Sagittal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,2
+CT Chest/Abdomen/Pelvis + Contrast,CAP  1.5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I26f\3,,9
+CT Chest/Abdomen/Pelvis + Contrast,CAP 5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,9
+CT Chest/Abdomen/Pelvis + Contrast,CAP Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,8
+CT Chest/Abdomen/Pelvis + Contrast,CAP Sagittal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,8
+CT Chest,Chest  1.5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,B31f,,4
+CT Chest,Chest Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,B26f,,4
+CT Chest,Chest Sagittal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,B26f,,4
+CT Chest/Abdomen + Contrast,Chest/Abdo  1.5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I26f\3,,4
+CT Chest/Abdomen + Contrast,Chest/Abdo 5,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I30f\3,,4
+CT Chest/Abdomen + Contrast,Chest/Abdo Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,4
+CT Chest/Abdomen + Contrast,Chest/Abdo Sagittal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,4
+CT Abdomen and pelvis with contrast,Coronal Abdo  Pelvis,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Coronal Arterial,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Coronal Arterial MIP,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MIP,10,I26f\3,,1
+CT Abdomen and pelvis with contrast,Lun  CAP  1.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Lun  CAP  1.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Lun  CAP  1.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,Bf37f\3,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,Lun  CAP  1.0  Bf37  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,Bf37f\3,Omnipaque,1
+CT Chest,Lung  1.0,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,B70f,,3
+CT Chest,Lung  1.0,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I70f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Lung 1mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I70f\3,,1
+CT Chest/Abdomen + Contrast,Lung 5.0,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I70f\3,,4
+CT Chest/Abdomen + Contrast,Lung 5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I70f\3,,2
+CT Chest/Abdomen/Pelvis + Contrast,Lung 5mm,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,I70f\3,,8
+CT Abdomen and pelvis with contrast,Lung Bases,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,I70f\3,,2
+CT Chest,Lung Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,B70f,,4
+CT Chest/Abdomen + Contrast,Lung Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I70f\3,,6
+CT Chest/Abdomen/Pelvis + Contrast,Lung Coronal,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I70f\3,,8
+CT Abdomen and pelvis with contrast,MPR  CAP  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  1.5  Bf37  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,MPR  CAP  1.5  Bl57  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bl57f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  1.5  Bl57  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bl57f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  1.5  Bl57  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bl57f\3,Omnipaque,2
+CT Abdomen and pelvis with contrast,MPR  CAP  2.0  MPR  cor,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  cor,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  cor,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  cor iMAR,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,MPR  CAP  2.0  MPR  sag,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  sag,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  sag,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  2.0  MPR  sag iMAR,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf37f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,MPR  CAP  3.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  3.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  3.0  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Bf37f\3,Omnipaque,1
+CT Chest/Abdomen/Pelvis + Contrast,MPR  CAP  3.0  Bf37  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Bf37f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,Patient Protocol,SIEMENS SOMATOM Definition Edge,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,6
+CT Chest,Patient Protocol,SIEMENS SOMATOM Definition Edge,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,5
+CT Chest/Abdomen + Contrast,Patient Protocol,SIEMENS SOMATOM Definition Edge,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,6
+CT Chest/Abdomen/Pelvis + Contrast,Patient Protocol,SIEMENS SOMATOM Definition Edge,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,11
+CT Abdomen and pelvis with contrast,Sagittal Abdo  Pelvis,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,2
+CT Chest/Abdomen/Pelvis + Contrast,Sagittal Arterial,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,I26f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Tho  CAP  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Tho  CAP  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,Omnipaque,1
+CT Abdomen and pelvis with contrast,Tho  CAP  1.5  Bf37  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,,1
+CT Chest/Abdomen/Pelvis + Contrast,Tho  CAP  1.5  Bf37  3 iMAR,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,Omnipaque,1
+CT Chest,Thorax  1.0  Bf39  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,Bf39f\3,,1
+CT Chest,Thorax  1.5  Bf37  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bf37f\3,,1
+CT Chest,Thorax  1.5  Bl57  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Bl57f\3,,1
+CT Chest,Thorax  2.0  MPR  cor,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf39f\3,,1
+CT Chest,Thorax  2.0  MPR  sag,SIEMENS SOMATOM Definition Edge,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Bf39f\3,,1
+CT Chest,Thorax  3.0  Bf39  3,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,3,Bf39f\3,,1
+CT Abdomen and pelvis with contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,3
+CT Chest,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,4
+CT Chest/Abdomen + Contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,6
+CT Chest/Abdomen/Pelvis + Contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,8
+CT Abdomen and pelvis with contrast,Topogram  1.0  Tr20,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,Tr20f,,5
+CT Chest,Topogram  1.0  Tr20,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,Tr20f,,2
+CT Chest/Abdomen/Pelvis + Contrast,Topogram  1.0  Tr20,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,Tr20f,,3
+CT Chest,_LCAD,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,B70f,,1
+CT Chest,_LCAD,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I70f\3,,3
+CT Chest/Abdomen + Contrast,_LCAD,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I70f\3,,6
+CT Chest/Abdomen/Pelvis + Contrast,_LCAD,SIEMENS SOMATOM Definition Edge,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I70f\3,,7
+CT Abdomen and pelvis with contrast,Dose Report,SIEMENS SOMATOM Definition Edge,SR,,,,,6
+CT Chest,Dose Report,SIEMENS SOMATOM Definition Edge,SR,,,,,5
+CT Chest/Abdomen + Contrast,Dose Report,SIEMENS SOMATOM Definition Edge,SR,,,,,6
+CT Chest/Abdomen/Pelvis + Contrast,Dose Report,SIEMENS SOMATOM Definition Edge,SR,,,,,11
+CT Chest/Abdomen + Contrast,Abdomen  0.75  Coronal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,0.75,I30f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Abdomen  0.75  Coronal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,0.75,I30f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Abdomen  0.75  I30f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I30f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Abdomen  0.75  I30f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I30f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Abdomen  0.75  Sagittal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,0.75,I30f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Abdomen  0.75  Sagittal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,0.75,I30f\3,OMNIPAQUE 3…,3
+CT Abdomen and pelvis with contrast,Abdomen  1.0  I30f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1,I30f\3,OMNIPAQUE 3…,4
+CT Abdomen and pelvis with contrast,CORONAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I26f\3,OMNIPAQUE 3…,4
+CT Chest,CORONAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,2
+CT Chest,CORONAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I70f\3,OMNIPAQUE 3…,2
+CT Chest with contrast,CORONAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,3
+CT Chest with contrast,CORONAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I70f\3,OMNIPAQUE 3…,3
+CT Abdomen and pelvis with contrast,Patient Protocol,SIEMENS SOMATOM Definition Flash,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,4
+CT Chest,Patient Protocol,SIEMENS SOMATOM Definition Flash,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,2
+CT Chest with contrast,Patient Protocol,SIEMENS SOMATOM Definition Flash,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,3
+CT Chest/Abdomen + Contrast,Patient Protocol,SIEMENS SOMATOM Definition Flash,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,1
+CT Chest/Abdomen/Pelvis + Contrast,Patient Protocol,SIEMENS SOMATOM Definition Flash,CT,DERIVED\SECONDARY\OTHER\CT_SOM5 PROT,,,,3
+CT Abdomen and pelvis with contrast,SAGITTAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I26f\3,OMNIPAQUE 3…,4
+CT Chest,SAGITTAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,2
+CT Chest,SAGITTAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I70f\3,OMNIPAQUE 3…,2
+CT Chest with contrast,SAGITTAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,3
+CT Chest with contrast,SAGITTAL 3MM,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I70f\3,OMNIPAQUE 3…,3
+CT Chest,Thorax  0.75  I31f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I31f\3,OMNIPAQUE 3…,2
+CT Chest with contrast,Thorax  0.75  I31f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I31f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Thorax  0.75  I31f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I31f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Thorax  0.75  I31f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I31f\3,OMNIPAQUE 3…,3
+CT Chest,Thorax  0.75  I70f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I70f\3,OMNIPAQUE 3…,2
+CT Chest with contrast,Thorax  0.75  I70f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I70f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Thorax  0.75  I70f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I70f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Thorax  0.75  I70f  3,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,0.75,I70f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Thorax  1.0  Coronal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Thorax  1.0  Coronal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,3
+CT Chest/Abdomen + Contrast,Thorax  1.0 Sagittal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,1
+CT Chest/Abdomen/Pelvis + Contrast,Thorax  1.0 Sagittal,SIEMENS SOMATOM Definition Flash,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,1,I31f\3,OMNIPAQUE 3…,3
+CT Abdomen and pelvis with contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,4
+CT Chest,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,2
+CT Chest with contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,3
+CT Chest/Abdomen + Contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,1
+CT Chest/Abdomen/Pelvis + Contrast,Topogram  0.6  T20f,SIEMENS SOMATOM Definition Flash,CT,ORIGINAL\PRIMARY\LOCALIZER\CT_SOM5 TOP,,T20f,,3
+CT Chest/Abdomen/Pelvis + Contrast,CAP  5.0  Br40  3,SIEMENS SOMATOM Force,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,5,Br40d\3,Iomeron,1
+CT Chest/Abdomen/Pelvis + Contrast,CAP 2.0   MPR  cor,SIEMENS SOMATOM Force,CT,DERIVED\PRIMARY\AXIAL\CT_SOM5 MPR,2,Br40d\3,Iomeron,1
+CT Chest/Abdomen/Pelvis + Contrast,CAP Br40  3,SIEMENS SOMATOM Force,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,1.5,Br40d\3,Iomeron,1
+CT Chest/Abdomen/Pelvis + Contrast,Lungs 2.0  Bl57,SIEMENS SOMATOM Force,CT,ORIGINAL\PRIMARY\AXIAL\CT_SOM5 SPI,2,Bl57d\3,Iomeron,1
+CT Chest/Abdomen/Pelvis + Contrast,Dose Report,SIEMENS SOMATOM Force,SR,,,,,1
