@@ -7,12 +7,12 @@ import math
 import os
 import re
 import shutil
+import string
 import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-import ipdb
 import numpy as np
 import pandas as pd
 import pydicom
@@ -20,19 +20,13 @@ import SimpleITK as sitk
 from dicom_utils.dcm_tags import translate_tag
 from fastcore.basics import Union
 from dicom_utils.helpers import delete_unwanted_files_folders
-from dicom_utils.series_selection import Series, _desc, is_axial, select_series, slice_thickness_mm
+from dicom_utils.helpers import contrast_given
+from dicom_utils.profile import load_profile
+from dicom_utils.series_selection import Series, _desc, is_axial, kernel_class, select_series, slice_thickness_mm
 from pydicom import dcmread
 
 from utilz.helpers import multiprocess_multiarg
 from utilz.stringz import int_to_str
-from utilz.stringz import str_to_path
-
-
-tr = ipdb.set_trace
-
-_exclude = {
-    "ImageType": "DERIVED",
-}
 
 
 def int_from_string(s):
@@ -40,9 +34,6 @@ def int_from_string(s):
     a = re.search(r"\d+", s)
     b = int(a.group())
     return b
-
-
-str_to_path(0)
 
 
 def non_empty_subfolders(folder, min_files=1):
@@ -67,23 +58,6 @@ def non_empty_subfolders(folder, min_files=1):
             final.append(ser)
     return final
 
-    folders = []
-    excluded_folders = []
-    for x in folder.rglob("*"):
-        if x.is_file() and x.parent not in il.chain(folders, excluded_folders):
-            candidate_fldr = x.parent
-            nfiles = len(list(candidate_fldr.glob("*")))
-            if nfiles >= min_files:
-                folders.append(candidate_fldr)
-            else:
-                excluded_folders.append(candidate_fldr)
-                logging.info(
-                    "Folder {0} has {1} files and is being skipped. Decrease min_files_per_series threshold to include".format(
-                        candidate_fldr, nfiles
-                    )
-                )
-    return folders
-
 
 def read_series(dcm_fldr: Path) -> Series:
     """First file's header plus every file's z position, after verifying the folder holds one series.
@@ -107,8 +81,9 @@ def read_series(dcm_fldr: Path) -> Series:
     return Series(dcm_fldr, header, z0, z1, len(files))
 
 
-def select_series_by_study(series: list, study_date=None, case_folder=None) -> list:
-    """Per StudyDate (or only study_date), the axial series chosen by series_selection.select_series."""
+def select_series_by_study(series: list, prof: dict, study_date=None, case_folder=None) -> list:
+    """Per StudyDate (or only study_date), the axial series chosen by series_selection.select_series under prof."""
+    sel = prof["selection"]
     by_date = defaultdict(list)
     for s in series:
         by_date[str(getattr(s.header, "StudyDate", ""))].append(s)
@@ -117,12 +92,18 @@ def select_series_by_study(series: list, study_date=None, case_folder=None) -> l
         dates = [study_date] if study_date in by_date else []
     selected = []
     for sd in dates:
+        if sel["contrast"] != "any" and contrast_given(by_date[sd][0].header) != (sel["contrast"] == "required"):
+            logging.info("Case %s study_date %s skipped: profile contrast=%s", case_folder, sd, sel["contrast"])
+            continue
         axial = [s for s in by_date[sd] if is_axial(s.header)]
         if not axial:
             candidates = [(_desc(s.header), slice_thickness_mm(s.header)) for s in by_date[sd]]
             logging.error("No axial series case_folder=%s study_date=%s candidates=%s", case_folder, sd, candidates)
             raise ValueError(f"No axial CT series for case_folder {case_folder} study_date {sd}")
-        selected += select_series(axial)
+        unknown = sorted({k for s in axial if (k := kernel_class(s.header, prof["kernel_map"])).startswith("unknown:")})
+        if unknown:
+            logging.warning("Case %s study_date %s: kernels not in kernels.yaml: %s", case_folder, sd, unknown)
+        selected += select_series(axial, sel, prof["kernel_map"])
     return selected
 
 
@@ -139,12 +120,7 @@ class DCMDatasetToSITK:
         input_folder,
         output_folder=None,
         starting_ind: Union[None, int] = 0,
-        tags: list = None,
-        max_series_per_case=3,
-        min_files_per_series=50,
-        sitk_ext=".nii.gz",
-        include_modalities: Union[None, list] = None,
-        exclude_image_type_values: Union[None, list] = None,
+        profile="default",
     ):
         """
         if starting_ind=None, no names are generated. Instead folder names are used as unique ids
@@ -153,12 +129,7 @@ class DCMDatasetToSITK:
         self.input_folder = input_folder
         self.output_folder = output_folder
         self.starting_ind = starting_ind
-        self.tags = tags
-        self.max_series_per_case = max_series_per_case
-        self.min_files_per_series = min_files_per_series
-        self.sitk_ext = sitk_ext
-        self.include_modalities = include_modalities
-        self.exclude_image_type_values = exclude_image_type_values
+        self.profile = load_profile(profile)
         self.rename_sitk = True if isinstance(starting_ind, int) else False
         self.cases = [case for case in self.input_folder.glob("*") if case.is_dir()]
         self.colnames = ["case_folder", "sitk_id"]
@@ -261,9 +232,9 @@ class DCMDatasetToSITK:
             )
         return new_inds
 
-    def process_all_cases(self, sitk_ext=".nii.gz", debug=False, overwrite=False):
+    def process_all_cases(self, debug=False, overwrite=False):
         args = [
-            [row.case_folder, row.sitk_id, sitk_ext, overwrite]
+            [row.case_folder, row.sitk_id, overwrite]
             for i, row in self.cases_summary.iterrows()
         ]
         results = multiprocess_multiarg(self.process_single_case, args, 16, True, debug)
@@ -277,17 +248,10 @@ class DCMDatasetToSITK:
         self.save_cases_summary()
         print("Check {} for errors".format(self.logfile))
 
-    def process_single_case(
-        self, dcm_folder, sitk_id, sitk_ext=".nii.gz", overwrite=False
-    ):
+    def process_single_case(self, dcm_folder, sitk_id, overwrite=False):
         try:
-            case = DCMCaseToSITK(
-                self.dataset_name, dcm_folder, self.output_folder, case_id=sitk_id,
-                tags=self.tags, max_series_per_case=self.max_series_per_case,
-                min_files_per_series=self.min_files_per_series, sitk_ext=sitk_ext,
-                include_modalities=self.include_modalities,
-                exclude_image_type_values=self.exclude_image_type_values,
-            )
+            case = DCMCaseToSITK(self.dataset_name, dcm_folder, self.output_folder, case_id=sitk_id,
+                                 profile=self.profile)
             return case.process(overwrite=overwrite)
         except Exception as exc:
             logging.exception("Case %s failed", dcm_folder)
@@ -326,20 +290,10 @@ class DCMCaseToSITK:
         case_folder,
         output_folder,
         case_id=None,
-        tags: list = None,
-        max_series_per_case=2,
-        min_files_per_series=1,
-        sitk_ext=".nii.gz",
-        include_modalities: Union[None, list] = None,
-        exclude_image_type_values: Union[None, list] = None,
+        profile="default",
         study_date: Union[None, str] = None,
     ):
-        """
-        converts a single folder with DICOM  files into sitk files. One sitk per DCM series
-        parent: should be sub-folder under the dataset folder, ideally named 'dicom'
-        dcm_tags: if chosen, they form the outputname suffix like so '{dataset_name}_{caseid}_{tags}.sitk_ext'. In their absence, separate series will have identical sitk names and will overwrite eachother!
-            tags are typically dcm but can also be strings like 'ct' or 't2'
-        """
+        """Convert the series of one case folder that the profile selects; profile is a name, .yaml path or dict."""
         case_folder, output_folder = [Path(f) for f in [case_folder, output_folder]]
         if not case_id:
             case_id = case_folder.name
@@ -347,33 +301,27 @@ class DCMCaseToSITK:
         self.case_folder = case_folder
         self.output_folder = output_folder
         self.case_id = case_id
-        self.tags = tags
-        self.max_series_per_case = max_series_per_case
-        self.min_files_per_series = min_files_per_series
-        self.sitk_ext = sitk_ext
-        self.include_modalities = include_modalities
-        self.exclude_image_type_values = exclude_image_type_values
+        self.profile = load_profile(profile)
         self.study_date = study_date
         self._series = {}
         self._source_counts = {}
-        # Preserve old behavior unless caller opts out.
-        if self.exclude_image_type_values is None:
-            self.exclude_image_type_values = list(_exclude.values())
         if not self.output_folder.exists():
             os.makedirs(self.output_folder)
 
     def sitk_name_from_series(self, header):
-        suffixes = [translate_tag(header, x) for x in self.tags] if self.tags else []
-        delim = "_"
-        output_filename = delim.join([self.case_id, *suffixes]) + self.sitk_ext
-        return self.output_folder / output_filename
+        """Profile output.filename with case_id, project and DICOM keywords filled in."""
+        template, ext = self.profile["output"]["filename"], self.profile["output"]["ext"]
+        keywords = {f for _, f, _, _ in string.Formatter().parse(template) if f} - {"case_id", "project"}
+        values = {k: translate_tag(header, k) for k in keywords}
+        return self.output_folder / (template.format(case_id=self.case_id, project=self.dataset_name, **values) + ext)
 
     def output_paths(self, series: list) -> list:
         """sitk_name_from_series per series; names shared by several series get _s<SeriesNumber>."""
         paths = [self.sitk_name_from_series(s.header) for s in series]
         shared = {p for p in paths if paths.count(p) > 1}
-        stem = lambda p: p.name[: -len(self.sitk_ext)]
-        return [p.with_name(f"{stem(p)}_s{s.header.SeriesNumber}{self.sitk_ext}") if p in shared else p
+        ext = self.profile["output"]["ext"]
+        stem = lambda p: p.name[: -len(ext)]
+        return [p.with_name(f"{stem(p)}_s{s.header.SeriesNumber}{ext}") if p in shared else p
                 for p, s in zip(paths, series)]
 
     def get_dcm_files(self, series: Series):
@@ -416,12 +364,13 @@ class DCMCaseToSITK:
         self._series = {}
         self._source_counts = {}
         candidates = [self._series[f] for f in self.exclude_unsuitable()]
-        picks = select_series_by_study(candidates, study_date=self.study_date, case_folder=self.case_folder)
+        picks = select_series_by_study(candidates, self.profile, study_date=self.study_date, case_folder=self.case_folder)
         if not picks:
             raise ValueError("No suitable axial CT series")
         n_dates = len({str(getattr(s.header, "StudyDate", "")) for s in picks})
-        if n_dates > self.max_series_per_case:
-            raise ValueError(f"Number of study dates exceeds max_series_per_case={self.max_series_per_case}")
+        max_studies = self.profile["selection"]["max_studies_per_case"]
+        if n_dates > max_studies:
+            raise ValueError(f"Number of study dates exceeds max_studies_per_case={max_studies}")
         logging.info("Case %s: %d series selected", self.case_folder, len(picks))
         paths = self.output_paths(picks)
         skipped = [path.exists() and not overwrite for path in paths]
@@ -447,9 +396,7 @@ class DCMCaseToSITK:
         """
         Parses subfolders and removes those which meet exclusion criteria
         """
-        folders = non_empty_subfolders(
-            self.case_folder, min_files=self.min_files_per_series
-        )
+        folders = non_empty_subfolders(self.case_folder, min_files=self.profile["candidates"]["min_files"])
         excluded = ("SECTRA", "README", "ComponentUpdate", "Viewer", "DICOMDIR")
         folders = [f for f in folders if not any(x in str(f.relative_to(self.case_folder)) for x in excluded)]
         folders_suitable = il.filterfalse(self.meets_exclusion_criteria, folders)
@@ -458,26 +405,16 @@ class DCMCaseToSITK:
         return folders_suitable
 
     def meets_exclusion_criteria(self, dcm_fldr):
-        """
-        dcm_fldr has dicom files. Tag of first file is checked against _exclude dict
-
-
-        """
+        """True when the series fails the profile candidates block or has no z positions (not an image volume)."""
         self._series[dcm_fldr] = read_series(dcm_fldr)
-        he = self._series[dcm_fldr].header
-        if self.include_modalities:
-            keep_mods = {str(m).upper() for m in self.include_modalities}
-            modality = str(getattr(he, "Modality", "")).upper()
-            if modality not in keep_mods:
-                return True
-
-        if self.exclude_image_type_values:
-            image_type = [str(x).upper() for x in getattr(he, "ImageType", [])]
-            for val in self.exclude_image_type_values:
-                val_up = str(val).upper()
-                if any(val_up in im for im in image_type):
-                    return True
-        return False
+        series = self._series[dcm_fldr]
+        cand = self.profile["candidates"]
+        if str(series.header.get("Modality", "")).upper() not in {m.upper() for m in cand["modalities"]}:
+            return True
+        image_type = [str(x).upper() for x in series.header.get("ImageType", [])]
+        if any(val.upper() in im for val in cand["exclude_image_type"] for im in image_type):
+            return True
+        return math.isnan(series.z0)
 
 
 def mp_cleanup_folders(folder):
@@ -493,7 +430,6 @@ class LITQToSITK(DCMDatasetToSITK):
             dataset_name,
             input_folder,
             output_folder=output_folder,
-            tags=["StudyDate"],
             *args,
             **kwargs
         )
@@ -512,30 +448,24 @@ if __name__ == "__main__":
         "demo",
         case_folder,
         DEMO / "out" / case_folder.name,
-        tags=["SeriesDescription"],
-        max_series_per_case=1,
-        include_modalities=["CT"],
-        exclude_image_type_values=["LOCALIZER"],
+        profile="default",
     )
     result = C.process(overwrite=True)
     result["SeriesDescription"]
 
 # %%
     case_folder = DEMO / "k3_cap"
-    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
-                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, profile="default")
     C.process(overwrite=True)["SeriesDescription"]
 
 # %%
     case_folder = DEMO / "k5_cap_lcad"
-    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
-                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, profile="default")
     C.process(overwrite=True)["SeriesDescription"]
 
 # %%
     case_folder = DEMO / "hcc011_liver"
-    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
-                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, profile="default")
     C.process(overwrite=True)["SeriesDescription"]
 
 # %%
@@ -543,8 +473,11 @@ if __name__ == "__main__":
 
     from dataclasses import replace
 
-    from dicom_utils.series_selection import (REGION_OVERLAP, is_mar, kernel_class, phase, pick_by_thickness,
-                                              region_groups, same_region)
+    from dicom_utils.helpers import contrast_phase
+    from dicom_utils.series_selection import is_mar, kernel_class, pick_by_thickness, region_groups, same_region
+
+    PROF = load_profile("default")
+    SEL, KM = PROF["selection"], PROF["kernel_map"]
 
     import pandas as pd
 
@@ -552,8 +485,8 @@ if __name__ == "__main__":
 
     def table(series):
         return pd.DataFrame([dict(name=s.folder.name, desc=_desc(s.header), z0=s.z0, z1=s.z1, length=s.z1 - s.z0,
-                                  nfiles=s.nfiles, axial=is_axial(s.header), kernel=kernel_class(s.header),
-                                  phase=phase(s.header), mar=is_mar(s.header), mm=slice_thickness_mm(s.header))
+                                  nfiles=s.nfiles, axial=is_axial(s.header), kernel=kernel_class(s.header, KM),
+                                  phase=contrast_phase(s.header), mar=is_mar(s.header), mm=slice_thickness_mm(s.header))
                              for s in series])
 
 # %%
@@ -591,7 +524,7 @@ if __name__ == "__main__":
     overlap = min(a.z1, b.z1) - max(a.z0, b.z0)  # mm of z shared by both
     shorter = min(a.z1 - a.z0, b.z1 - b.z0)  # length of the shorter series
     overlap, shorter, overlap / shorter  # chest lies inside CAP -> 1.0
-    same_region(a, b)  # True: overlap >= REGION_OVERLAP * shorter
+    same_region(a, b, SEL["region_overlap"])  # True: overlap >= region_overlap * shorter
 
 # %%
     # Made-up split of the CAP range (z rises towards the head): a chest-only and an abdomen-only series.
@@ -600,13 +533,13 @@ if __name__ == "__main__":
     overlap = min(chest.z1, abdo.z1) - max(chest.z0, abdo.z0)  # negative: a gap, they do not touch
     shorter = min(chest.z1 - chest.z0, abdo.z1 - abdo.z0)
     overlap, shorter
-    same_region(chest, abdo)  # False
+    same_region(chest, abdo, SEL["region_overlap"])  # False
 
 # %%
     abdo2 = replace(a, z1=a.z1 - 200)  # shares 100 mm of chest's 300 mm: 0.33 < 0.8
-    same_region(chest, abdo2)
+    same_region(chest, abdo2, SEL["region_overlap"])
     abdo3 = replace(a, z1=a.z1 - 50)  # shares 250 mm of 300: 0.83 >= 0.8
-    same_region(chest, abdo3)
+    same_region(chest, abdo3, SEL["region_overlap"])
 
 # %%
 #SECTION:-------------------- region_groups: connected components of same_region -----------------------------------------
@@ -616,27 +549,27 @@ if __name__ == "__main__":
     parent = list(range(len(series)))  # each series starts as its own group
 
 # %%
-    same_region(series[1], series[0])  # lung recon vs abdomen
-    same_region(series[2], series[0])  # chest vs abdomen
-    same_region(series[2], series[1])  # chest vs lung recon -> merge: parent[2] = 1
+    same_region(series[1], series[0], SEL["region_overlap"])  # lung recon vs abdomen
+    same_region(series[2], series[0], SEL["region_overlap"])  # chest vs abdomen
+    same_region(series[2], series[1], SEL["region_overlap"])  # chest vs lung recon -> merge: parent[2] = 1
     parent[2] = 1
     parent  # groups: {0}, {1, 2}
 
 # %%
-    groups = region_groups([chest, abdo, b])
+    groups = region_groups([chest, abdo, b], SEL["region_overlap"])
     [[(_desc(s.header), s.z0, s.z1) for s in g] for g in groups]
 
 # %%
 #SECTION:-------------------- select_series: one pick per (region, phase, kernel class, MAR) -------------------------------
     axial = [s for s in k3.values() if is_axial(s.header)]
     [s.folder.name for s in axial]
-    [s.folder.name for s in select_series(axial)]
+    [s.folder.name for s in select_series(axial, SEL, KM)]
 
 # %%
-    [s.folder.name for s in select_series(list(k5.values()))]  # lung + soft kernels: both kept
+    [s.folder.name for s in select_series(list(k5.values()), SEL, KM)]  # lung + soft kernels: both kept
 
 # %%
-    [s.folder.name for s in select_series([chest, abdo, b])]  # two regions -> picks per region
+    [s.folder.name for s in select_series([chest, abdo, b], SEL, KM)]  # two regions -> picks per region
 
 # %%
 #SECTION:-------------------- hcc011: phases and pick_by_thickness ---------------------------------------------------------
@@ -644,19 +577,17 @@ if __name__ == "__main__":
     table(hcc.values())
 
 # %%
-    [s.folder.name for s in select_series(list(hcc.values()))]
-    pick_by_thickness(list(hcc.values())).folder.name  # thinnest when none is below MIN_MM; ties -> more files
+    [s.folder.name for s in select_series(list(hcc.values()), SEL, KM)]
+    pick_by_thickness(list(hcc.values()), SEL["min_mm"]).folder.name  # thinnest when none is below min_mm; ties -> more files
 
 # %%
 #SECTION:-------------------- whole path as DCMCaseToSITK.process runs it ---------------------------------------------------
-    [s.folder.name for s in select_series_by_study(list(k3.values()))]
+    [s.folder.name for s in select_series_by_study(list(k3.values()), PROF)]
 # %%
 #SECTION:-------------------- TCIA-CRLM--------------------------------------------------------------------------------------
     D = DCMDatasetToSITK(
         dataset_name="tciacrlm",
         input_folder="/home/ub/Downloads/dd/CRLM-CT-1009_CT_1",
-        max_series_per_case=2,
-        tags=["StudyDate"],
         starting_ind=None,
     )
 # %%
@@ -668,8 +599,6 @@ if __name__ == "__main__":
     D = DCMDatasetToSITK(
         dataset_name="react",
         input_folder="/s/insync/react/",
-        max_series_per_case=2,
-        tags=["StudyDate"],
         starting_ind=None,
     )
 # %%

@@ -94,3 +94,32 @@ if __name__ == "__main__":
     fldr = Path("/s/datasets_bkp/crc_project/stagingarea/")
     kate_style(fldr)
 # %%
+
+
+ARTERIAL = re.compile(r"\b(?:arterial|art|angio\w*|cta)\b", re.I)
+UNENHANCED = re.compile(r"\b(?:non[\s-]?contrast|non[\s-]?con|unenhanced|plain|pre[\s-]?contrast|nc)\b", re.I)
+NO_CONTRAST = re.compile(r"\b(?:non[\s-]?contrast|without contrast|unenhanced)\b", re.I)
+SEGMENTS = {"chest": re.compile(r"chest|thora", re.I), "abdomen": re.compile(r"abd", re.I),
+            "pelvis": re.compile(r"pelvi", re.I)}
+
+
+def contrast_phase(header) -> str:
+    """'arterial' | 'unenhanced' | 'routine', from SeriesDescription."""
+    desc = str(header.get("SeriesDescription", ""))
+    if ARTERIAL.search(desc):
+        return "arterial"
+    if UNENHANCED.search(desc):
+        return "unenhanced"
+    return "routine"
+
+
+def contrast_given(header) -> bool:
+    """Contrast named in StudyDescription and not negated."""
+    desc = str(header.get("StudyDescription", ""))
+    return "contrast" in desc.lower() and not NO_CONTRAST.search(desc)
+
+
+def study_segments(header) -> list:
+    """Body segments named in StudyDescription, cranial to caudal."""
+    desc = str(header.get("StudyDescription", ""))
+    return [name for name, pattern in SEGMENTS.items() if pattern.search(desc)]

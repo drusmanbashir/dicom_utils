@@ -3,9 +3,11 @@ import logging
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK, read_series
+from dicom_utils.profile import PROFILES
 from dicom_utils.series_selection import is_axial as _is_axial, slice_thickness_mm as _slice_thickness_mm
 
 
@@ -13,7 +15,8 @@ def _series_header(folder):
     return read_series(folder).header
 
 
-def series(folder, *, date='20250101', thickness='1', desc='axial', uid=None, orientation=None, z0=0, span=1, kernel=None, number=1):
+def series(folder, *, date='20250101', thickness='1', desc='axial', uid=None, orientation=None, z0=0, span=1, kernel=None, number=1,
+           manufacturer='SIEMENS'):
     folder.mkdir(parents=True, exist_ok=True)
     uid = uid or generate_uid()
     study = generate_uid()
@@ -36,6 +39,7 @@ def series(folder, *, date='20250101', thickness='1', desc='axial', uid=None, or
         ds.ImageOrientationPatient = orientation or [1, 0, 0, 0, 1, 0]
         ds.ImagePositionPatient = [0, 0, z0 + i * span]
         ds.SeriesNumber = number
+        ds.Manufacturer = manufacturer
         if kernel:
             ds.ConvolutionKernel = kernel
         ds.Rows = ds.Columns = 2
@@ -50,8 +54,16 @@ def series(folder, *, date='20250101', thickness='1', desc='axial', uid=None, or
     return uid
 
 
+def profile(filename):
+    prof = yaml.safe_load((PROFILES / 'default.yaml').read_text())
+    prof['candidates']['min_files'] = 1
+    prof['output']['filename'] = filename
+    return prof
+
+
 def converter(tmp_path):
-    return DCMDatasetToSITK('test', tmp_path/'input', tmp_path/'out'/'images', starting_ind=None, tags=['StudyDate'], max_series_per_case=1, min_files_per_series=1, include_modalities=['CT'], exclude_image_type_values=['LOCALIZER'])
+    return DCMDatasetToSITK('test', tmp_path/'input', tmp_path/'out'/'images', starting_ind=None,
+                            profile=profile('{case_id}_{StudyDate}'))
 
 
 def test_series_validation_and_orientation(tmp_path):

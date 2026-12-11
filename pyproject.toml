@@ -17,6 +17,7 @@ dependencies = [
   "numpy>=1.23,<3",
   "pandas>=1.5",
   "pydicom>=2.4,<4",
+  "PyYAML>=6",
   "pydicom-seg @ git+https://github.com/drusmanbashir/pydicom-seg.git@numpy2-pydicom3-compat",
   "SimpleITK>=2.3",
   "utilz @ git+https://github.com/drusmanbashir/utilz.git@main",
@@ -32,3 +33,6 @@ full = [
 
 [tool.setuptools.packages.find]
 include = ["dicom_utils*"]
+
+[tool.setuptools.package-data]
+dicom_utils = ["files/profiles/*.yaml"]

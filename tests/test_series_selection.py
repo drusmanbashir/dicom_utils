@@ -5,44 +5,47 @@ import pytest
 from pydicom.dataset import Dataset
 
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK
-from dicom_utils.series_selection import kernel_class, is_mar, phase
-from test_dar043 import series
+from dicom_utils.helpers import contrast_phase
+from dicom_utils.profile import load_profile
+from dicom_utils.series_selection import kernel_class, is_mar
+from test_dar043 import profile, series
 
 
-def convert(tmp_path, max_series=1):
+def convert(tmp_path):
     d = DCMDatasetToSITK('test', tmp_path/'input', tmp_path/'out'/'images', starting_ind=None,
-                         tags=['StudyDate', 'SeriesDescription'], max_series_per_case=max_series,
-                         min_files_per_series=1, include_modalities=['CT'], exclude_image_type_values=['LOCALIZER'])
+                         profile=profile('{case_id}_{StudyDate}_{SeriesDescription}'))
     d.create_cases_summary()
     d.save_cases_summary()
     d.process_all_cases(debug=True)
     return sorted(p.name for p in (tmp_path/'out'/'images').glob('*.nii.gz'))
 
 
-def hdr(desc='', kernel=None):
+def hdr(desc='', kernel=None, manufacturer='SIEMENS'):
     h = Dataset()
     h.SeriesDescription = desc
+    h.Manufacturer = manufacturer
     if kernel:
         h.ConvolutionKernel = kernel
     return h
 
 
-@pytest.mark.parametrize('desc,kernel,cls', [
-    ('CAP 1.5mm', 'I26f\\3', 'soft'), ('Thorax 0.75 I70f 3', 'I70f\\3', 'lung'),
-    ('Body Body 1.0 CE', 'BODY_SHARP', 'soft'), ('Lung Lung 1.0 CE', 'LUNG', 'lung'),
-    ('3/2 Lung', 'YB', 'lung'), ('Source', 'B', 'soft'), ('_LCAD', 'B70f', 'lung'),
-    ('Thorax 1.5 Bl57 3', 'Bl57f\\3', 'lung'), ('Abdomen 3.0 Br38 3', 'Br38f\\3', 'soft'),
+@pytest.mark.parametrize('desc,kernel,vendor,cls', [
+    ('CAP 1.5mm', 'I26f\\3', 'SIEMENS', 'body'), ('Thorax 0.75 I70f 3', 'I70f\\3', 'SIEMENS', 'lung'),
+    ('Body Body 1.0 CE', 'BODY_SHARP', 'Canon Medical Systems', 'body'), ('Lung Lung 1.0 CE', 'LUNG', 'Canon Medical Systems', 'lung'),
+    ('3/2 Lung', 'YB', 'Philips', 'lung'), ('Source', 'B', 'Philips', 'body'), ('_LCAD', 'B70f', 'SIEMENS', 'lung'),
+    ('Thorax 1.5 Bl57 3', 'Bl57f\\3', 'SIEMENS', 'lung'), ('Abdomen 3.0 Br38 3', 'Br38f\\3', 'SIEMENS', 'body'),
+    ('CAP Br60', 'Br60f\\3', 'SIEMENS', 'unknown:SIEMENS:Br60f'),
 ])
-def test_kernel_class(desc, kernel, cls):
-    assert kernel_class(hdr(desc, kernel)) == cls
+def test_kernel_class(desc, kernel, vendor, cls):
+    assert kernel_class(hdr(desc, kernel, vendor), load_profile()['kernel_map']) == cls
 
 
 def test_mar_and_phase_from_description():
     assert is_mar(hdr('O-MAR Source')) and is_mar(hdr('Tho CAP 1.5 Bf37 3 iMAR'))
     assert not is_mar(hdr('Non O-MAR Source'))
-    assert phase(hdr('Arterial 1.5')) == 'arterial'
-    assert phase(hdr('Non contrast chest')) == 'unenhanced'
-    assert phase(hdr('Non O-MAR Source')) == phase(hdr('CAP 5mm')) == 'routine'
+    assert contrast_phase(hdr('Arterial 1.5')) == 'arterial'
+    assert contrast_phase(hdr('Non contrast chest')) == 'unenhanced'
+    assert contrast_phase(hdr('Non O-MAR Source')) == contrast_phase(hdr('CAP 5mm')) == 'routine'
 
 
 def test_two_body_regions_both_converted(tmp_path):
@@ -63,9 +66,9 @@ def test_lung_kernel_inside_cap_is_same_region_but_kept(tmp_path):
 
 def test_mar_and_non_mar_both_kept(tmp_path):
     case = tmp_path/'input'/'000001'
-    series(case/'a', desc='O-MAR Source', thickness='1.5', kernel='B')
-    series(case/'b', desc='Non O-MAR Source', thickness='1.5', kernel='B')
-    series(case/'c', desc='3/1 recons', thickness='3', kernel='B')
+    series(case/'a', desc='O-MAR Source', thickness='1.5', kernel='B', manufacturer='Philips')
+    series(case/'b', desc='Non O-MAR Source', thickness='1.5', kernel='B', manufacturer='Philips')
+    series(case/'c', desc='3/1 recons', thickness='3', kernel='B', manufacturer='Philips')
     assert convert(tmp_path) == ['test_000001_20250101_nonomarsource.nii.gz', 'test_000001_20250101_omarsource.nii.gz']
 
 

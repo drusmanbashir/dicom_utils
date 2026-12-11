@@ -1,0 +1,39 @@
+"""Conversion profiles: YAML files under dicom_utils/files/profiles; 'default' when none is given."""
+
+from pathlib import Path
+
+import yaml
+
+PROFILES = Path(__file__).parent / "files" / "profiles"
+SCHEMA = {
+    "candidates": {"modalities", "exclude_image_type", "min_files"},
+    "selection": {"max_studies_per_case", "region_overlap", "min_mm", "kernels", "mar", "contrast", "phase"},
+    "output": {"filename", "ext"},
+}
+CHOICES = {"contrast": {"any", "required", "none"}, "phase": {"prefer_routine", "routine_only", "any"}}
+MAR = {"plain", "mar"}
+
+
+def load_profile(profile="default") -> dict:
+    """Profile name, .yaml path or dict -> validated dict with the kernel map attached as 'kernel_map'."""
+    if isinstance(profile, dict):
+        prof = {k: v for k, v in profile.items() if k != "kernel_map"}  # a loaded profile reloads cleanly
+    else:
+        path = Path(profile) if str(profile).endswith(".yaml") else PROFILES / f"{profile}.yaml"
+        prof = yaml.safe_load(path.read_text())
+    if set(prof) != set(SCHEMA):
+        raise ValueError(f"profile blocks {sorted(prof)}, expected {sorted(SCHEMA)}")
+    for block, keys in SCHEMA.items():
+        if set(prof[block]) != keys:
+            raise ValueError(f"profile {block}: keys {sorted(prof[block])}, expected {sorted(keys)}")
+    sel = prof["selection"]
+    for key, allowed in CHOICES.items():
+        if sel[key] not in allowed:
+            raise ValueError(f"profile selection.{key}={sel[key]!r}, expected one of {sorted(allowed)}")
+    kernels = yaml.safe_load((PROFILES / "kernels.yaml").read_text())
+    if sel["kernels"] != "any" and not set(sel["kernels"]) <= set(kernels["classes"]):
+        raise ValueError(f"profile selection.kernels={sel['kernels']!r}, expected 'any' or a subset of {kernels['classes']}")
+    if not sel["mar"] or not set(sel["mar"]) <= MAR:
+        raise ValueError(f"profile selection.mar={sel['mar']!r}, expected a non-empty subset of {sorted(MAR)}")
+    prof["kernel_map"] = kernels["kernels"]
+    return prof

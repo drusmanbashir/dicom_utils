@@ -1,0 +1,16 @@
+# Which series of a case become images, and how output files are named. See series_selection.md.
+candidates:
+  modalities: [CT]
+  exclude_image_type: [LOCALIZER]
+  min_files: 10
+selection:
+  max_studies_per_case: 1     # a case with more study dates fails
+  region_overlap: 0.8         # same region: z overlap >= this fraction of the shorter series
+  min_mm: 0.8                 # thickness: thickest below this, else thinnest
+  kernels: any                # or a list of kernels.yaml classes, e.g. [body]
+  mar: [plain, mar]           # keep plain and/or metal-artifact-reduced series
+  contrast: any               # any | required | none   (StudyDescription)
+  phase: prefer_routine       # prefer_routine | routine_only | any   (SeriesDescription)
+output:
+  filename: "{case_id}_{StudyDate}_{SeriesDescription}"   # case_id, project, or any DICOM keyword
+  ext: .nii.gz
