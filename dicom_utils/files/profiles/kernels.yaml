@@ -1,0 +1,34 @@
+# ConvolutionKernel first value -> kernel class, per vendor (first word of Manufacturer).
+# Codes not listed here are flagged for a ruling, never defaulted.
+# Evidence: files/dar043_series_descriptions.csv (DAR043, 1,094 of 1,278 series).
+#   lung: every series carries Lung/_LCAD/HRCT/Bl57 in SeriesDescription, except Flash I70f
+#         "Thorax 0.75 I70f 3" and "CORONAL/SAGITTAL 3MM", which name no kernel.
+#   body: no series carries a lung word. Finer classes (smooth/standard/bone/vascular/head) need a ruling.
+#   localiser: every series has ImageType LOCALIZER.
+version: 1
+classes: [lung, body, localiser]
+kernels:
+  Canon:
+    LUNG: lung
+    BODY_SHARP: body
+    FL04: localiser
+  Philips:
+    YB: lung
+    B: body
+  SIEMENS:
+    B70f: lung
+    I70f: lung
+    Bl57f: lung
+    Bl57d: lung
+    B26f: body
+    B31f: body
+    Bf37f: body
+    Bf39f: body
+    Br38f: body
+    Br40d: body
+    I26f: body
+    I30f: body
+    I31f: body
+    B40f: localiser
+    T20f: localiser
+    Tr20f: localiser
