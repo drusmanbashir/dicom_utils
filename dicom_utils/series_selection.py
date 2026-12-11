@@ -7,28 +7,16 @@ the thickness variant chosen by pick_by_thickness. Rules and their reasons: seri
 import math
 import re
 from collections import defaultdict
-from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
-from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 
 from dicom_utils.helpers import contrast_phase
+from dicom_utils.regions import RegionRules
+from dicom_utils.series import Series
 
 MAR = re.compile(r"\b(?:o-?mar|imar|mar)\b", re.I)
 NON_MAR = re.compile(r"\bnon[\s-]?(?:o-?|i)?mar\b", re.I)
-
-
-@dataclass
-class Series:
-    """One DICOM series folder: first-file header, z extent over all its images, image count."""
-
-    folder: Path
-    header: Dataset
-    z0: float
-    z1: float
-    nfiles: int
 
 
 def _desc(header) -> str:
@@ -41,16 +29,22 @@ def is_axial(header) -> bool:
     Missing or degenerate ImageOrientationPatient counts as axial.
     """
     desc = _desc(header).lower()
-    if re.search(r"\bcor\b", desc) or re.search(r"\bsag\b", desc):
+    is_cor = re.search(r"\bcor\b", desc) is not None
+    is_sag = re.search(r"\bsag\b", desc) is not None
+    if is_cor or is_sag:
         return False
     iop = getattr(header, "ImageOrientationPatient", None)
     if iop is None or len(iop) < 6:
         return True
-    normal = np.cross(np.array(iop[:3], float), np.array(iop[3:6], float))
+    row = np.array(iop[:3], float)
+    col = np.array(iop[3:6], float)
+    normal = np.cross(row, col)
     nnorm = float(np.linalg.norm(normal))
     if nnorm == 0:
         return True
-    return abs(normal[2]) / nnorm > 0.8
+    z_fraction = abs(normal[2]) / nnorm
+    axial = z_fraction > 0.8
+    return axial
 
 
 def slice_thickness_mm(header) -> float:
@@ -67,21 +61,37 @@ def slice_thickness_mm(header) -> float:
 def kernel_class(header, kernel_map: dict) -> str:
     """kernels.yaml class of the ConvolutionKernel code; 'unknown:<vendor>:<code>' when the map lacks it."""
     kernel = header.get("ConvolutionKernel", "")
-    code = str(kernel[0] if isinstance(kernel, MultiValue) else kernel).strip()  # 'I70f\\3' reads as 2 values
-    vendor = (str(header.get("Manufacturer", "")).split() or [""])[0]
-    return kernel_map.get(vendor, {}).get(code) or f"unknown:{vendor}:{code}"
+    if isinstance(kernel, MultiValue):  # 'I70f\\3' reads as 2 values
+        kernel = kernel[0]
+    code = str(kernel).strip()
+    manufacturer_words = str(header.get("Manufacturer", "")).split()
+    vendor = manufacturer_words[0] if manufacturer_words else ""
+    vendor_kernels = kernel_map.get(vendor, {})
+    kclass = vendor_kernels.get(code)
+    if not kclass:
+        kclass = f"unknown:{vendor}:{code}"
+    return kclass
 
 
 def is_mar(header) -> bool:
     """Metal-artifact-reduced reconstruction (O-MAR, iMAR); 'Non O-MAR' is not."""
     desc = _desc(header)
-    return bool(MAR.search(desc)) and not NON_MAR.search(desc)
+    has_mar = MAR.search(desc) is not None
+    has_non_mar = NON_MAR.search(desc) is not None
+    mar = has_mar and not has_non_mar
+    return mar
 
 
 def same_region(a: Series, b: Series, region_overlap: float) -> bool:
-    overlap = min(a.z1, b.z1) - max(a.z0, b.z0)
-    shorter = min(a.z1 - a.z0, b.z1 - b.z0)
-    return overlap >= region_overlap * shorter
+    top = min(a.z1, b.z1)
+    bottom = max(a.z0, b.z0)
+    overlap = top - bottom
+    length_a = a.z1 - a.z0
+    length_b = b.z1 - b.z0
+    shorter = min(length_a, length_b)
+    threshold = region_overlap * shorter
+    same = overlap >= threshold
+    return same
 
 
 def region_groups(series: list, region_overlap: float) -> list:
@@ -97,7 +107,9 @@ def region_groups(series: list, region_overlap: float) -> list:
     for i in range(len(series)):
         for j in range(i):
             if same_region(series[i], series[j], region_overlap):
-                parent[root(i)] = root(j)
+                root_i = root(i)
+                root_j = root(j)
+                parent[root_i] = root_j
     groups = defaultdict(list)
     for i, s in enumerate(series):
         groups[root(i)].append(s)
@@ -109,21 +121,39 @@ def pick_by_thickness(series: list, min_mm: float) -> Series:
     """Any series thinner than min_mm: the thickest of those. Else the thinnest. Ties: more files."""
     below = [s for s in series if slice_thickness_mm(s.header) < min_mm]
     if below:
-        return max(below, key=lambda s: (slice_thickness_mm(s.header), s.nfiles))
-    return min(series, key=lambda s: (slice_thickness_mm(s.header), -s.nfiles))
+        thickest_below = max(below, key=lambda s: (slice_thickness_mm(s.header), s.nfiles))
+        return thickest_below
+    thinnest = min(series, key=lambda s: (slice_thickness_mm(s.header), -s.nfiles))
+    return thinnest
 
 
 def select_series(series: list, sel: dict, kernel_map: dict) -> list:
     """Axial series of one study -> the series to convert, ordered by region then variant (profile selection block)."""
     picks = []
-    for region in region_groups(series, sel["region_overlap"]):
-        kept = [s for s in region
-                if (sel["kernels"] == "any" or kernel_class(s.header, kernel_map) in sel["kernels"])
-                and ("mar" if is_mar(s.header) else "plain") in sel["mar"]]
+    regions = region_groups(series, sel["region_overlap"])
+    segments = RegionRules.group_segments(regions)
+    for region, region_segments in zip(regions, segments):
+        kept = []
+        for s in region:
+            kclass = kernel_class(s.header, kernel_map)
+            kernel_ok = sel["kernels"] == "any" or kclass in sel["kernels"]
+            mar_kind = "mar" if is_mar(s.header) else "plain"
+            mar_ok = mar_kind in sel["mar"]
+            if kernel_ok and mar_ok:
+                kept.append(s)
         routine = [s for s in kept if contrast_phase(s.header) == "routine"]
-        pool = {"prefer_routine": routine or kept, "routine_only": routine, "any": kept}[sel["phase"]]
+        routine_or_kept = routine or kept
+        pools = {"prefer_routine": routine_or_kept, "routine_only": routine, "any": kept}
+        pool = pools[sel["phase"]]
         variants = defaultdict(list)
         for s in pool:
-            variants[(contrast_phase(s.header), kernel_class(s.header, kernel_map), is_mar(s.header))].append(s)
-        picks += [pick_by_thickness(variants[key], sel["min_mm"]) for key in sorted(variants)]
+            phase = contrast_phase(s.header)
+            kclass = kernel_class(s.header, kernel_map)
+            mar = is_mar(s.header)
+            key = (phase, kclass, mar)
+            variants[key].append(s)
+        for key in sorted(variants):
+            pick = pick_by_thickness(variants[key], sel["min_mm"])
+            pick.region = region_segments
+            picks.append(pick)
     return picks

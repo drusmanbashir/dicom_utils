@@ -1,42 +1,40 @@
 # %%
 """Convert DICOM case folders into SimpleITK images, one file per selected axial series per study.
-DCMDatasetToSITK tracks cases in a cases_summary.csv; DCMCaseToSITK converts a single case."""
-import itertools as il
+DCMDatasetToSITK tracks cases in a cases_summary.csv; DCMCaseToSITK converts a single case (folders, study dates,
+selection, output names). Reading, checking and converting one series: dicom_utils.series."""
 import logging
-import math
 import os
 import re
-import shutil
 import string
-import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pydicom
 import SimpleITK as sitk
 from dicom_utils.dcm_tags import translate_tag
 from fastcore.basics import Union
 from dicom_utils.helpers import delete_unwanted_files_folders
 from dicom_utils.helpers import contrast_given
 from dicom_utils.profiles import load_profile
-from dicom_utils.series_selection import Series, _desc, is_axial, kernel_class, select_series, slice_thickness_mm
+from dicom_utils.regions import RegionRules
+from dicom_utils.series import NON_DICOM, read_series
+from dicom_utils.series_selection import _desc, is_axial, kernel_class, select_series, slice_thickness_mm
 from pydicom import dcmread
 
 from utilz.helpers import multiprocess_multiarg
 from utilz.stringz import int_to_str
 
 
-def int_from_string(s):
+def int_from_string(s) -> int:
     """First run of digits in s as an int, e.g. 'litq_00012' -> 12."""
     a = re.search(r"\d+", s)
     b = int(a.group())
     return b
 
 
-def non_empty_subfolders(folder, min_files=1):
+def non_empty_subfolders(folder, min_files=1) -> list:
     """Folders below folder (not folder itself) that directly hold files.
 
     min_files: folders with fewer entries are skipped and logged.
@@ -59,40 +57,22 @@ def non_empty_subfolders(folder, min_files=1):
     return final
 
 
-def read_series(dcm_fldr: Path) -> Series:
-    """First file's header plus every file's z position, after verifying the folder holds one series.
-
-    Files without ImagePositionPatient (SR, PR, REG) leave z0 = z1 = nan.
-    """
-    files = sorted(p for p in dcm_fldr.iterdir() if p.is_file()
-                   and not any(x in p.name for x in ("SECTRA", "README", "ComponentUpdate", "Viewer", "DICOMDIR")))
-    if not files:
-        raise ValueError(f"No DICOM files in {dcm_fldr}")
-    header = dcmread(files[0], stop_before_pixels=True)
-    uid = str(header.SeriesInstanceUID)
-    zs = [float(header.ImagePositionPatient[2])] if "ImagePositionPatient" in header else []
-    for path in files[1:]:
-        other = dcmread(path, stop_before_pixels=True, specific_tags=["SeriesInstanceUID", "ImagePositionPatient"])
-        if str(other.SeriesInstanceUID) != uid:
-            raise ValueError(f"Multiple SeriesInstanceUID values in {dcm_fldr}")
-        if "ImagePositionPatient" in other:
-            zs.append(float(other.ImagePositionPatient[2]))
-    z0, z1 = (min(zs), max(zs)) if zs else (math.nan, math.nan)
-    return Series(dcm_fldr, header, z0, z1, len(files))
-
-
 def select_series_by_study(series: list, prof: dict, study_date=None, case_folder=None) -> list:
     """Per StudyDate (or only study_date), the axial series chosen by series_selection.select_series under prof."""
     sel = prof["selection"]
     by_date = defaultdict(list)
     for s in series:
-        by_date[str(getattr(s.header, "StudyDate", ""))].append(s)
+        date = str(getattr(s.header, "StudyDate", ""))
+        by_date[date].append(s)
     dates = sorted(by_date)
     if study_date:
         dates = [study_date] if study_date in by_date else []
     selected = []
+    rules = RegionRules(prof["regions"])
+    wants_contrast = sel["contrast"] == "required"
     for sd in dates:
-        if sel["contrast"] != "any" and contrast_given(by_date[sd][0].header) != (sel["contrast"] == "required"):
+        has_contrast = contrast_given(by_date[sd][0].header)
+        if sel["contrast"] != "any" and has_contrast != wants_contrast:
             logging.info("Case %s study_date %s skipped: profile contrast=%s", case_folder, sd, sel["contrast"])
             continue
         axial = [s for s in by_date[sd] if is_axial(s.header)]
@@ -100,10 +80,13 @@ def select_series_by_study(series: list, prof: dict, study_date=None, case_folde
             candidates = [(_desc(s.header), slice_thickness_mm(s.header)) for s in by_date[sd]]
             logging.error("No axial series case_folder=%s study_date=%s candidates=%s", case_folder, sd, candidates)
             raise ValueError(f"No axial CT series for case_folder {case_folder} study_date {sd}")
-        unknown = sorted({k for s in axial if (k := kernel_class(s.header, prof["kernel_map"])).startswith("unknown:")})
+        kernels = {kernel_class(s.header, prof["kernel_map"]) for s in axial}
+        unknown = sorted(k for k in kernels if k.startswith("unknown:"))
         if unknown:
             logging.warning("Case %s study_date %s: kernels not in kernels.yaml: %s", case_folder, sd, unknown)
-        selected += select_series(axial, sel, prof["kernel_map"])
+        picks = select_series(axial, sel, prof["kernel_map"])
+        kept = [s for s in picks if rules.keeps(s)]
+        selected += kept
     return selected
 
 
@@ -156,19 +139,12 @@ class DCMDatasetToSITK:
         root.addHandler(handler)
         root.setLevel(logging.INFO)
 
-    def generate_sitk_id(self, ind: int):
+    def generate_sitk_id(self, ind: int) -> str:
         id_number = int_to_str(ind, 5)
         return "_".join([self.dataset_name, id_number])
 
-    def fix_cases_summary(self):
-        """
-        verifies cases exist in their folders. Removes from csv those cases whose files have been deleted.
-        """
-
-        pass
-
     @property
-    def new_cases(self):
+    def new_cases(self) -> Union[list, set]:
         if len(self.cases_summary) == 0:
             new_cases = self.cases
         else:
@@ -178,7 +154,7 @@ class DCMDatasetToSITK:
             return new_cases
         return new_cases
 
-    def create_cases_summary(self):
+    def create_cases_summary(self) -> None:
         """
         append: does not overwrite existing id's when new cases are added. Ensures data integrity
         """
@@ -209,14 +185,14 @@ class DCMDatasetToSITK:
             self.cases_summary = pd.concat([self.cases_summary, dftmp], ignore_index=True)
         print(self.cases_summary)
 
-    def save_cases_summary(self):
+    def save_cases_summary(self) -> None:
         destination = self.cases_summary_fn
         with tempfile.TemporaryDirectory(dir=destination.parent) as temporary_dir:
             temporary_csv = Path(temporary_dir) / destination.name
             self.cases_summary.to_csv(temporary_csv, index=False)
             temporary_csv.replace(destination)
 
-    def generate_indices(self, fill_gaps=True):
+    def generate_indices(self, fill_gaps=True) -> list:
         taken_ids = list(self.cases_summary.sitk_id)
         if len(taken_ids) > 0:
             bb = list(map(int_from_string, taken_ids))
@@ -232,7 +208,7 @@ class DCMDatasetToSITK:
             )
         return new_inds
 
-    def process_all_cases(self, debug=False, overwrite=False):
+    def process_all_cases(self, debug=False, overwrite=False) -> None:
         args = [
             [row.case_folder, row.sitk_id, overwrite]
             for i, row in self.cases_summary.iterrows()
@@ -248,7 +224,7 @@ class DCMDatasetToSITK:
         self.save_cases_summary()
         print("Check {} for errors".format(self.logfile))
 
-    def process_single_case(self, dcm_folder, sitk_id, overwrite=False):
+    def process_single_case(self, dcm_folder, sitk_id, overwrite=False) -> dict:
         try:
             case = DCMCaseToSITK(self.dataset_name, dcm_folder, self.output_folder, case_id=sitk_id,
                                  profile=self.profile)
@@ -260,23 +236,23 @@ class DCMDatasetToSITK:
                     "source_file_count": ""}
 
     @property
-    def cases_summary_fn(self):
+    def cases_summary_fn(self) -> Path:
         return self.output_folder.parent / "cases_summary.csv"
 
     @property
-    def input_folder(self):
+    def input_folder(self) -> Path:
         return self._input_folder
 
     @input_folder.setter
-    def input_folder(self, value):
+    def input_folder(self, value) -> None:
         self._input_folder = Path(value)
 
     @property
-    def output_folder(self):
+    def output_folder(self) -> Path:
         return self._output_folder
 
     @output_folder.setter
-    def output_folder(self, value):
+    def output_folder(self, value) -> None:
         if value:
             self._output_folder = Path(value)
         else:
@@ -294,7 +270,8 @@ class DCMCaseToSITK:
         study_date: Union[None, str] = None,
     ):
         """Convert the series of one case folder that the profile selects; profile is a name, .yaml path or dict."""
-        case_folder, output_folder = [Path(f) for f in [case_folder, output_folder]]
+        case_folder = Path(case_folder)
+        output_folder = Path(output_folder)
         if not case_id:
             case_id = case_folder.name
         self.dataset_name = dataset_name
@@ -304,120 +281,84 @@ class DCMCaseToSITK:
         self.profile = load_profile(profile)
         self.study_date = study_date
         self._series = {}
-        self._source_counts = {}
         if not self.output_folder.exists():
             os.makedirs(self.output_folder)
 
-    def sitk_name_from_series(self, header):
-        """Profile output.filename with case_id, project and DICOM keywords filled in."""
-        template, ext = self.profile["output"]["filename"], self.profile["output"]["ext"]
-        keywords = {f for _, f, _, _ in string.Formatter().parse(template) if f} - {"case_id", "project"}
-        values = {k: translate_tag(header, k) for k in keywords}
-        return self.output_folder / (template.format(case_id=self.case_id, project=self.dataset_name, **values) + ext)
+    def sitk_name_from_series(self, series) -> Path:
+        """Profile output.filename with case_id, project, region and DICOM keywords filled in."""
+        template = self.profile["output"]["filename"]
+        ext = self.profile["output"]["ext"]
+        fields = {field for _, field, _, _ in string.Formatter().parse(template) if field}
+        keywords = fields - {"case_id", "project", "region"}
+        values = {k: translate_tag(series.header, k) for k in keywords}
+        region = RegionRules.token(series.region)
+        stem = template.format(case_id=self.case_id, project=self.dataset_name, region=region, **values)
+        path = self.output_folder / (stem + ext)
+        return path
 
     def output_paths(self, series: list) -> list:
         """sitk_name_from_series per series; names shared by several series get _s<SeriesNumber>."""
-        paths = [self.sitk_name_from_series(s.header) for s in series]
+        paths = [self.sitk_name_from_series(s) for s in series]
         shared = {p for p in paths if paths.count(p) > 1}
         ext = self.profile["output"]["ext"]
-        stem = lambda p: p.name[: -len(ext)]
-        return [p.with_name(f"{stem(p)}_s{s.header.SeriesNumber}{ext}") if p in shared else p
-                for p, s in zip(paths, series)]
+        unique_paths = []
+        for path, s in zip(paths, series):
+            if path in shared:
+                stem = path.name[: -len(ext)]
+                path = path.with_name(f"{stem}_s{s.header.SeriesNumber}{ext}")
+            unique_paths.append(path)
+        return unique_paths
 
-    def get_dcm_files(self, series: Series):
-        self.reader = sitk.ImageSeriesReader()
-        uid = str(series.header.SeriesInstanceUID)
-        nms = self.reader.GetGDCMSeriesFileNames(str(series.folder), uid)
-        if not nms:
-            raise ValueError(f"No DICOM files for SeriesInstanceUID {uid} in {series.folder}")
-        self._source_counts[series.folder] = len(nms)
-        return nms
-
-    def maybe_load_dcm(self, nms):
-        self.reader.SetFileNames(nms)
-        img = self.reader.Execute()
-        return img
-
-    def write_sitk(self, dcm_img, output_name):
-        print("Saving dicom series as {}".format(output_name))
-        output_name = Path(output_name)
-        writer = sitk.ImageFileWriter()
-        if not output_name.name.endswith((".nii", ".nii.gz")):
-            writer.SetFileName(str(output_name))
-            writer.Execute(dcm_img)
-            return
-        with tempfile.TemporaryDirectory(dir=output_name.parent) as temporary_dir:
-            temp_name = Path(temporary_dir) / output_name.name
-            writer.SetFileName(str(temp_name))
-            writer.Execute(dcm_img)
-            temp_name.replace(output_name)
-
-    def dcmseries_to_sitk(self, series: Series, output_name: Path, overwrite=False):
-        nms = self.get_dcm_files(series)
-        if overwrite or not output_name.exists():
-            self.write_sitk(self.maybe_load_dcm(nms), output_name)
-        else:
-            logging.info(" File {} exists. Skipping..".format(output_name))
-        return output_name
-
-    def process(self, overwrite=False):
-        self._series = {}
-        self._source_counts = {}
+    def process(self, overwrite=False) -> dict:
         candidates = [self._series[f] for f in self.exclude_unsuitable()]
-        picks = select_series_by_study(candidates, self.profile, study_date=self.study_date, case_folder=self.case_folder)
+        picks = select_series_by_study(
+            candidates, self.profile, study_date=self.study_date, case_folder=self.case_folder
+        )
         if not picks:
             raise ValueError("No suitable axial CT series")
-        n_dates = len({str(getattr(s.header, "StudyDate", "")) for s in picks})
+        dates = {str(getattr(s.header, "StudyDate", "")) for s in picks}
+        n_dates = len(dates)
         max_studies = self.profile["selection"]["max_studies_per_case"]
         if n_dates > max_studies:
             raise ValueError(f"Number of study dates exceeds max_studies_per_case={max_studies}")
         logging.info("Case %s: %d series selected", self.case_folder, len(picks))
         paths = self.output_paths(picks)
-        skipped = [path.exists() and not overwrite for path in paths]
-        self.process_all_series(picks, paths, overwrite)
-        return {
-            "status": "skipped" if all(skipped) else "converted",
-            "reason": "Output already exists" if all(skipped) else "",
+        all_skipped = all(path.exists() and not overwrite for path in paths)
+        counts = self.process_all_series(picks, paths, overwrite)
+        result = {
+            "status": "skipped" if all_skipped else "converted",
+            "reason": "Output already exists" if all_skipped else "",
             "output": ";".join(p.name for p in paths),
             "SeriesInstanceUID": ";".join(str(s.header.SeriesInstanceUID) for s in picks),
             "SeriesDescription": ";".join(_desc(s.header) for s in picks),
             "SliceThickness": ";".join(str(slice_thickness_mm(s.header)) for s in picks),
-            "source_file_count": ";".join(str(self._source_counts[s.folder]) for s in picks),
+            "source_file_count": ";".join(str(n) for n in counts),
         }
+        return result
 
-    def process_all_series(self, series: list, paths: list, overwrite):
-        self.output_names = []
+    def process_all_series(self, series: list, paths: list, overwrite) -> list:
+        """Convert each series to its path; DICOM file count per series."""
+        self.output_names = paths
+        counts = []
         for s, path in zip(series, paths):
             print("Processing folder {}".format(s.folder))
-            self.output_names.append(self.dcmseries_to_sitk(s, path, overwrite=overwrite))
-        print("Check attribute output_names for filenames.")
+            counts.append(s.to_sitk(path, overwrite=overwrite))
+        return counts
 
-    def exclude_unsuitable(self):
-        """
-        Parses subfolders and removes those which meet exclusion criteria
-        """
-        folders = non_empty_subfolders(self.case_folder, min_files=self.profile["candidates"]["min_files"])
-        excluded = ("SECTRA", "README", "ComponentUpdate", "Viewer", "DICOMDIR")
-        folders = [f for f in folders if not any(x in str(f.relative_to(self.case_folder)) for x in excluded)]
-        folders_suitable = il.filterfalse(self.meets_exclusion_criteria, folders)
-
-        folders_suitable = [s for s in folders_suitable]
+    def exclude_unsuitable(self) -> list:
+        """Series folders of the case that pass the profile candidates block; each is read once into self._series."""
+        crit = self.profile["candidates"]
+        folders = []
+        for f in non_empty_subfolders(self.case_folder, min_files=crit["min_files"]):
+            rel = str(f.relative_to(self.case_folder))
+            if not any(x in rel for x in NON_DICOM):
+                folders.append(f)
+        self._series = {f: read_series(f) for f in folders}
+        folders_suitable = [f for f, s in self._series.items() if s.is_candidate(crit)]
         return folders_suitable
 
-    def meets_exclusion_criteria(self, dcm_fldr):
-        """True when the series fails the profile candidates block or has no z positions (not an image volume)."""
-        self._series[dcm_fldr] = read_series(dcm_fldr)
-        series = self._series[dcm_fldr]
-        cand = self.profile["candidates"]
-        if str(series.header.get("Modality", "")).upper() not in {m.upper() for m in cand["modalities"]}:
-            return True
-        image_type = [str(x).upper() for x in series.header.get("ImageType", [])]
-        if any(val.upper() in im for val in cand["exclude_image_type"] for im in image_type):
-            return True
-        return math.isnan(series.z0)
 
-
-def mp_cleanup_folders(folder):
+def mp_cleanup_folders(folder) -> None:
     case_folders = [case_folder for case_folder in folder.glob("*")]
     res = multiprocess_multiarg(
         delete_unwanted_files_folders, case_folders, num_processes=6
@@ -467,6 +408,28 @@ if __name__ == "__main__":
     case_folder = DEMO / "hcc011_liver"
     C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, profile="default")
     C.process(overwrite=True)["SeriesDescription"]
+
+# %%
+#SECTION:-------------------- series parser: k3_cap, one series folder at a time -----------------------------------------
+    case_folder = Path("/s/agent_rw/tmp/series_selection_demo/k3_cap")
+    prof = load_profile("default")
+    folders = sorted(non_empty_subfolders(case_folder, min_files=prof["candidates"]["min_files"]))
+    [f.name for f in folders]
+
+# %%
+    s = read_series(folders[0])
+    s.folder.name, s.z0, s.z1, s.nfiles
+    _desc(s.header), slice_thickness_mm(s.header), is_axial(s.header)
+    kernel_class(s.header, prof["kernel_map"])
+
+# %%
+    s.is_candidate(prof["candidates"])  # False: dropped before selection
+
+# %%
+    s = read_series(folders[2])  # change the index to step to another series
+    s.folder.name, s.z0, s.z1, s.nfiles
+    _desc(s.header), slice_thickness_mm(s.header), is_axial(s.header)
+    kernel_class(s.header, prof["kernel_map"])
 
 # %%
 #SECTION:-------------------- setup --------------------------------------------------------------------------------------

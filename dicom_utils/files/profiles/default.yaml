@@ -11,6 +11,15 @@ selection:
   mar: [plain, mar]           # keep plain and/or metal-artifact-reduced series
   contrast: any               # any | required | none   (StudyDescription)
   phase: prefer_routine       # prefer_routine | routine_only | any   (SeriesDescription)
+
+regions:                      # kept regions; contrast: [] any, [true] contrast given, [false] none (StudyDescription)
+  chest:
+    contrast: []
+  abdomen:
+    contrast: []
+  pelvis:
+    contrast: []
+
 output:
   filename: "{case_id}_{StudyDate}_{SeriesDescription}"   # case_id, project, or any DICOM keyword
   ext: .nii.gz

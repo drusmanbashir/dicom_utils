@@ -185,8 +185,8 @@ def test_summary_destination(tmp_path):
 
 
 def test_failed_write_preserves_existing_output(tmp_path, monkeypatch):
-    from dicom_utils.dcm_to_sitk import DCMCaseToSITK
-    case = DCMCaseToSITK('test', tmp_path, tmp_path/'out')
+    from dicom_utils.series import write_sitk
+    (tmp_path/'out').mkdir()
     output = tmp_path/'out'/'existing.nii.gz'
     output.write_bytes(b'original')
     class BrokenWriter:
@@ -195,15 +195,15 @@ def test_failed_write_preserves_existing_output(tmp_path, monkeypatch):
         def Execute(self, image):
             Path(self.name).write_bytes(b'partial')
             raise RuntimeError('write failed')
-    monkeypatch.setattr('dicom_utils.dcm_to_sitk.sitk.ImageFileWriter', BrokenWriter)
+    monkeypatch.setattr('dicom_utils.series.sitk.ImageFileWriter', BrokenWriter)
     with pytest.raises(RuntimeError, match='write failed'):
-        case.write_sitk(None, output)
+        write_sitk(None, output)
     assert output.read_bytes() == b'original'
     assert list(output.parent.iterdir()) == [output]
 
 
 def test_each_dicom_header_read_once(tmp_path, monkeypatch):
-    import dicom_utils.dcm_to_sitk as mod
+    import dicom_utils.series as mod
     series(tmp_path/'input'/'000001'/'a')
     d = converter(tmp_path)
     original = mod.dcmread
@@ -230,9 +230,9 @@ def test_missing_gdcm_files_is_failure(tmp_path, monkeypatch):
 
 def test_mhd_sidecar_is_written_next_to_output(tmp_path):
     import SimpleITK as sitk
-    from dicom_utils.dcm_to_sitk import DCMCaseToSITK
-    case = DCMCaseToSITK('test', tmp_path, tmp_path/'out')
+    from dicom_utils.series import write_sitk
+    (tmp_path/'out').mkdir()
     output = tmp_path/'out'/'image.mhd'
-    case.write_sitk(sitk.Image([2, 2, 2], sitk.sitkUInt16), output)
+    write_sitk(sitk.Image([2, 2, 2], sitk.sitkUInt16), output)
     assert (output.parent/'image.raw').is_file()
     assert sitk.ReadImage(str(output)).GetSize() == (2, 2, 2)
