@@ -118,7 +118,8 @@ def region_groups(series: list) -> list:
     groups = defaultdict(list)
     for i, s in enumerate(series):
         groups[root(i)].append(s)
-    return list(groups.values())
+    outs = list(groups.values()) 
+    return outs
 
 
 def pick_by_thickness(series: list, min_mm: float = MIN_MM) -> Series:

@@ -502,18 +502,156 @@ class LITQToSITK(DCMDatasetToSITK):
 # %%
 
 if __name__ == "__main__":
-    # D = LITQToSITK(dataset_name='litq', input_folder='/s/datasets_bkp/litq/dicom')
-    D = DCMDatasetToSITK(
-        dataset_name="react",
-        input_folder="/s/insync/react/",
-        max_series_per_case=2,
-        tags=["StudyDate"],
-        starting_ind=None,
+#SECTION:-------------------- DCMCaseToSITK on demo studies: step through with dap ------------------------------------------
+    # synthetic_study (14 series, made from one real slice): chest/abdomen/pelvis regions, 0.6/1.0/2.0/3.0 mm, lung and
+    # soft kernels, arterial / non-contrast / portal phases, O-MAR and Non O-MAR, a coronal MPR, a topogram, injector images
+    # (no orientation or z). Real studies: k3_cap (ax/cor/sag + Br40/Br60), k5_cap_lcad (CAP + lung recon), hcc011_liver.
+    DEMO = Path("/s/agent_rw/tmp/series_selection_demo")
+    case_folder = DEMO / "synthetic_study"
+    C = DCMCaseToSITK(
+        "demo",
+        case_folder,
+        DEMO / "out" / case_folder.name,
+        tags=["SeriesDescription"],
+        max_series_per_case=1,
+        include_modalities=["CT"],
+        exclude_image_type_values=["LOCALIZER"],
     )
+    result = C.process(overwrite=True)
+    result["SeriesDescription"]
+
+# %%
+    case_folder = DEMO / "k3_cap"
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
+                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C.process(overwrite=True)["SeriesDescription"]
+
+# %%
+    case_folder = DEMO / "k5_cap_lcad"
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
+                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C.process(overwrite=True)["SeriesDescription"]
+
+# %%
+    case_folder = DEMO / "hcc011_liver"
+    C = DCMCaseToSITK("demo", case_folder, DEMO / "out" / case_folder.name, tags=["SeriesDescription"],
+                      max_series_per_case=1, include_modalities=["CT"], exclude_image_type_values=["LOCALIZER"])
+    C.process(overwrite=True)["SeriesDescription"]
+
+# %%
+#SECTION:-------------------- setup --------------------------------------------------------------------------------------
+
+    from dataclasses import replace
+
+    from dicom_utils.series_selection import (REGION_OVERLAP, is_mar, kernel_class, phase, pick_by_thickness,
+                                              region_groups, same_region)
+
+    import pandas as pd
+
+    ROOT = Path("/s/agent_rw/tmp/series_selection_demo")  # symlinks to real series, one subfolder per study
+
+    def table(series):
+        return pd.DataFrame([dict(name=s.folder.name, desc=_desc(s.header), z0=s.z0, z1=s.z1, length=s.z1 - s.z0,
+                                  nfiles=s.nfiles, axial=is_axial(s.header), kernel=kernel_class(s.header),
+                                  phase=phase(s.header), mar=is_mar(s.header), mm=slice_thickness_mm(s.header))
+                             for s in series])
+
+# %%
+#SECTION:-------------------- k3: one CAP study, ax/cor/sag reconstructions + injector images ---------------------------
+    k3 = {f.name: read_series(f) for f in sorted((ROOT / "k3_cap").iterdir())}
+    table(k3.values())
+
+# %%
+#SECTION:-------------------- is_axial: slice normal from ImageOrientationPatient ---------------------------------------
+    h = k3["cor_Br60_1.0mm"].header
+    iop = np.array(h.ImageOrientationPatient, float)
+    row, col = iop[:3], iop[3:6]  # direction cosines of image rows and columns
+    normal = np.cross(row, col)  # slice normal; axial slices have it along z
+    abs(normal[2]) / np.linalg.norm(normal)  # > 0.8 means axial
+    is_axial(h)
+
+# %%
+    h = k3["ax_Br40_1.5mm"].header
+    normal = np.cross(np.array(h.ImageOrientationPatient[:3], float), np.array(h.ImageOrientationPatient[3:6], float))
+    abs(normal[2]) / np.linalg.norm(normal)
+    is_axial(h)
+
+# %%
+    h = k3["medrad_injection"].header  # no ImageOrientationPatient -> counted as axial
+    "ImageOrientationPatient" in h, is_axial(h), k3["medrad_injection"].z0
+
+# %%
+#SECTION:-------------------- same_region: overlap of z ranges / length of the shorter -----------------------------------
+    k5 = {f.name: read_series(f) for f in sorted((ROOT / "k5_cap_lcad").iterdir())}
+    table(k5.values())
+
+# %%
+    a = k5["cap_I26f_1.5mm"]  # chest-abdomen-pelvis
+    b = k5["lcad_I70f_1.0mm"]  # lung reconstruction, chest only
+    overlap = min(a.z1, b.z1) - max(a.z0, b.z0)  # mm of z shared by both
+    shorter = min(a.z1 - a.z0, b.z1 - b.z0)  # length of the shorter series
+    overlap, shorter, overlap / shorter  # chest lies inside CAP -> 1.0
+    same_region(a, b)  # True: overlap >= REGION_OVERLAP * shorter
+
+# %%
+    # Made-up split of the CAP range (z rises towards the head): a chest-only and an abdomen-only series.
+    chest = replace(a, z0=a.z1 - 300)  # top 300 mm
+    abdo = replace(a, z1=a.z0 + 300)  # bottom 300 mm
+    overlap = min(chest.z1, abdo.z1) - max(chest.z0, abdo.z0)  # negative: a gap, they do not touch
+    shorter = min(chest.z1 - chest.z0, abdo.z1 - abdo.z0)
+    overlap, shorter
+    same_region(chest, abdo)  # False
+
+# %%
+    abdo2 = replace(a, z1=a.z1 - 200)  # shares 100 mm of chest's 300 mm: 0.33 < 0.8
+    same_region(chest, abdo2)
+    abdo3 = replace(a, z1=a.z1 - 50)  # shares 250 mm of 300: 0.83 >= 0.8
+    same_region(chest, abdo3)
+
+# %%
+#SECTION:-------------------- region_groups: connected components of same_region -----------------------------------------
+    series = [chest, abdo, b]  # chest-only, abdomen-only, lung recon (chest)
+    series = sorted(series, key=lambda s: s.z0)  # lowest first: abdo, b, chest
+    [(_desc(s.header), s.z0, s.z1) for s in series]
+    parent = list(range(len(series)))  # each series starts as its own group
+
+# %%
+    same_region(series[1], series[0])  # lung recon vs abdomen
+    same_region(series[2], series[0])  # chest vs abdomen
+    same_region(series[2], series[1])  # chest vs lung recon -> merge: parent[2] = 1
+    parent[2] = 1
+    parent  # groups: {0}, {1, 2}
+
+# %%
+    groups = region_groups([chest, abdo, b])
+    [[(_desc(s.header), s.z0, s.z1) for s in g] for g in groups]
+
+# %%
+#SECTION:-------------------- select_series: one pick per (region, phase, kernel class, MAR) -------------------------------
+    axial = [s for s in k3.values() if is_axial(s.header)]
+    [s.folder.name for s in axial]
+    [s.folder.name for s in select_series(axial)]
+
+# %%
+    [s.folder.name for s in select_series(list(k5.values()))]  # lung + soft kernels: both kept
+
+# %%
+    [s.folder.name for s in select_series([chest, abdo, b])]  # two regions -> picks per region
+
+# %%
+#SECTION:-------------------- hcc011: phases and pick_by_thickness ---------------------------------------------------------
+    hcc = {f.name: read_series(f) for f in sorted((ROOT / "hcc011_liver").iterdir())}
+    table(hcc.values())
+
+# %%
+    [s.folder.name for s in select_series(list(hcc.values()))]
+    pick_by_thickness(list(hcc.values())).folder.name  # thinnest when none is below MIN_MM; ties -> more files
+
+# %%
+#SECTION:-------------------- whole path as DCMCaseToSITK.process runs it ---------------------------------------------------
+    [s.folder.name for s in select_series_by_study(list(k3.values()))]
 # %%
 #SECTION:-------------------- TCIA-CRLM--------------------------------------------------------------------------------------
-# %%
-
     D = DCMDatasetToSITK(
         dataset_name="tciacrlm",
         input_folder="/home/ub/Downloads/dd/CRLM-CT-1009_CT_1",
@@ -525,6 +663,15 @@ if __name__ == "__main__":
     D.create_cases_summary()
     D.save_cases_summary()
     D.process_all_cases(debug=False, overwrite=True)
+# %%
+    # D = LITQToSITK(dataset_name='litq', input_folder='/s/datasets_bkp/litq/dicom')
+    D = DCMDatasetToSITK(
+        dataset_name="react",
+        input_folder="/s/insync/react/",
+        max_series_per_case=2,
+        tags=["StudyDate"],
+        starting_ind=None,
+    )
 # %%
     fn = "/s/datasets_bkp/manifest-1680277513580/CT Lymph Nodes/ABD_LYMPH_001/09-14-2014-ABDLYMPH001-abdominallymphnodes-30274/300.000000-Lymph node segmentations-27473/1-1.dcm"
     fn = Path(fn)

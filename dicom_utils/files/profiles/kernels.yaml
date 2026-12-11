@@ -4,7 +4,7 @@
 #   lung: every series carries Lung/_LCAD/HRCT/Bl57 in SeriesDescription, except Flash I70f
 #         "Thorax 0.75 I70f 3" and "CORONAL/SAGITTAL 3MM", which name no kernel.
 #   body: no series carries a lung word. Finer classes (smooth/standard/bone/vascular/head) need a ruling.
-#   localiser: every series has ImageType LOCALIZER.
+#   localiser: every series has ImageType LOCALIZER (ImageType decides localisers; these codes are topogram-only).
 version: 1
 classes: [lung, body, localiser]
 kernels:
@@ -21,6 +21,7 @@ kernels:
     Bl57f: lung
     Bl57d: lung
     B26f: body
+    B40f: body  # its one DAR043 series is a LOCALIZER by ImageType; the code is a body kernel
     B31f: body
     Bf37f: body
     Bf39f: body
@@ -29,6 +30,5 @@ kernels:
     I26f: body
     I30f: body
     I31f: body
-    B40f: localiser
     T20f: localiser
     Tr20f: localiser
