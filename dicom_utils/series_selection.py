@@ -1,4 +1,4 @@
-"""Which axial CT series of a study are converted, under a profile's selection block (dicom_utils.profile).
+"""Which axial CT series of a study are converted, under a profile's selection block (dicom_utils.profiles).
 
 Per study: one series per (body region, contrast phase, kernel class, metal-artifact reduction),
 the thickness variant chosen by pick_by_thickness. Rules and their reasons: series_selection.md (repo root).

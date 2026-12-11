@@ -1,6 +1,6 @@
 # Series selection (DICOM → NIfTI)
 
-Which CT series of a study become NIfTI files. The code is `dicom_utils/series_selection.py`, called by `DCMCaseToSITK.process`. Every threshold and option below comes from a profile, `dicom_utils/files/profiles/<name>.yaml` (`default` when none is given), loaded and validated by `dicom_utils/profile.py`; an unknown or missing key fails at load.
+Which CT series of a study become NIfTI files. The code is `dicom_utils/series_selection.py`, called by `DCMCaseToSITK.process`. Every threshold and option below comes from a profile, `dicom_utils/files/profiles/<name>.yaml` (`default` when none is given), loaded and validated by `dicom_utils/profiles.py`; an unknown or missing key fails at load.
 
 ## Rule
 Per study date, convert one series for each distinct (body region, contrast phase, kernel class, metal-artifact reduction). Profile keys are in brackets.

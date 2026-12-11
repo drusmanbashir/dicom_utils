@@ -6,7 +6,7 @@ from pydicom.dataset import Dataset
 
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK
 from dicom_utils.helpers import contrast_phase
-from dicom_utils.profile import load_profile
+from dicom_utils.profiles import load_profile
 from dicom_utils.series_selection import kernel_class, is_mar
 from test_dar043 import profile, series
 

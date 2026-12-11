@@ -7,7 +7,7 @@ import yaml
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
 from dicom_utils.dcm_to_sitk import DCMDatasetToSITK, read_series
-from dicom_utils.profile import PROFILES
+from dicom_utils.profiles import PROFILES
 from dicom_utils.series_selection import is_axial as _is_axial, slice_thickness_mm as _slice_thickness_mm
 
 

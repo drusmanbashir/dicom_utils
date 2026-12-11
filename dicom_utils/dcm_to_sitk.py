@@ -21,7 +21,7 @@ from dicom_utils.dcm_tags import translate_tag
 from fastcore.basics import Union
 from dicom_utils.helpers import delete_unwanted_files_folders
 from dicom_utils.helpers import contrast_given
-from dicom_utils.profile import load_profile
+from dicom_utils.profiles import load_profile
 from dicom_utils.series_selection import Series, _desc, is_axial, kernel_class, select_series, slice_thickness_mm
 from pydicom import dcmread
 
