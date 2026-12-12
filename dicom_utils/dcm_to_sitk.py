@@ -174,7 +174,7 @@ class DCMDatasetToSITK:
         except Exception as exc:
             logging.exception("Case %s failed", dcm_folder)
             return {"status": "failed", "reason": f"{type(exc).__name__}: {exc}",
-                    "output": "", "SeriesInstanceUID": "", "SeriesDescription": "", "SliceThickness": "",
+                    "output": "", "output_path": "", "SeriesInstanceUID": "", "SeriesDescription": "", "SliceThickness": "",
                     "source_file_count": ""}
 
 
@@ -243,6 +243,7 @@ class DCMCaseToSITK:
             "status": "skipped" if all_skipped else "converted",
             "reason": "Output already exists" if all_skipped else "",
             "output": ";".join(p.name for p in paths),
+            "output_path": ";".join(str(p.resolve()) for p in paths),
             "SeriesInstanceUID": ";".join(str(s.header.SeriesInstanceUID) for s in picks),
             "SeriesDescription": ";".join(s.header.get("SeriesDescription", "") for s in picks),
             "SliceThickness": ";".join(str(s.thickness_mm) for s in picks),
