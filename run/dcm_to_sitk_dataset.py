@@ -18,7 +18,7 @@ def main(args):
     converter.create_cases_summary()
     converter.save_cases_summary()
     if not args.summary_only:
-        converter.process_all_cases(debug=args.debug, overwrite=args.overwrite)
+        converter.process_all_cases(debug=args.debug, overwrite=args.overwrite, num_processes=args.workers)
 
 
 if __name__ == "__main__":
@@ -32,5 +32,6 @@ if __name__ == "__main__":
     parser.add_argument("--summary-only", action="store_true")
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--workers", type=int, default=4, help="Worker processes, one case each (default 4).")
     args = parser.parse_known_args()[0]
     main(args)

@@ -150,12 +150,13 @@ class DCMDatasetToSITK:
             )
         return new_inds
 
-    def process_all_cases(self, debug=False, overwrite=False) -> None:
+    def process_all_cases(self, debug=False, overwrite=False, num_processes=4) -> None:
+        """One worker process per case; each holds a whole CT in memory (16 ran out of 31 GB RAM, 4 fit)."""
         args = [
             [row.case_folder, row.sitk_id, overwrite]
             for i, row in self.cases_summary.iterrows()
         ]
-        results = multiprocess_multiarg(self.process_single_case, args, 16, True, debug)
+        results = multiprocess_multiarg(self.process_single_case, args, num_processes, True, debug, io=True)
         for i, result in zip(self.cases_summary.index, results):
             if result is None:
                 result = {"status": "failed", "reason": "Worker failed without returning a result"}
