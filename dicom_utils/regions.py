@@ -1,7 +1,7 @@
 """Body regions of a study: z-groups of overlapping series and the segments (head to pelvis) each covers.
 
 Facts only; which regions a profile keeps is decided in series_selection. Rules and their DAR043 evidence:
-series_selection.md, rule 3 (Region token).
+.spec/series_selection.md, rule 3 (Region token).
 """
 
 import re

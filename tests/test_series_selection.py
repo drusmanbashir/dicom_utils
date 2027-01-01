@@ -84,6 +84,24 @@ def test_lowest_series_number_in_one_region(tmp_path):
     assert convert(tmp_path, CAP) == ['test_000009_20250101_cappv150br40.nii.gz']
 
 
+def test_thinnest_reconstruction_of_the_selected_series(tmp_path):
+    """DAR043 000226: 'CAP 5mm' s3 is selected; its 1.5 mm reconstruction s4 is converted, never the lung series."""
+    case = tmp_path/'input'/'000226'
+    series(case/'a', desc='CAP 5mm', thickness='5', z0=-720, span=615, kernel='I30f', number=3)
+    series(case/'b', desc='CAP 1.5mm', thickness='1.5', z0=-720, span=615, kernel='I26f', number=4)
+    series(case/'c', desc='Lung 5mm', thickness='5', z0=-360, span=255, kernel='I70f', number=5)
+    series(case/'d', desc='_LCAD', thickness='1', z0=-360, span=255, kernel='I70f', number=6)
+    assert convert(tmp_path, CAP) == ['test_000226_20250101_cap15mm.nii.gz']
+
+
+def test_thickest_below_min_mm(tmp_path):
+    case = tmp_path/'input'/'000003'
+    series(case/'a', desc='CAP 1.0', thickness='1', number=2)
+    series(case/'b', desc='CAP 0.75', thickness='0.75', number=3)
+    series(case/'c', desc='CAP 0.6', thickness='0.6', number=4)
+    assert convert(tmp_path, {}) == ['test_000003_20250101_cap075.nii.gz']
+
+
 def test_arterial_dropped_only_when_routine_exists(tmp_path):
     series(tmp_path/'input'/'000001'/'a', desc='Arterial 1.5', thickness='1.5')
     series(tmp_path/'input'/'000001'/'b', desc='CAP 1.5mm', thickness='1.5')

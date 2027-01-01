@@ -9,7 +9,7 @@ from dicom_utils.regions import SEGMENTS
 PROFILES = Path(__file__).parent / "files" / "profiles"
 SCHEMA = {
     "candidates": {"modalities", "exclude_image_type", "min_files"},
-    "selection": {"orientation", "region_overlap", "kernels", "contrast", "phase"},
+    "selection": {"orientation", "region_overlap", "kernels", "contrast", "phase", "min_mm"},
     "regions": None,  # subset of regions.SEGMENTS, each {contrast}
     "output": {"filename", "ext"},
 }

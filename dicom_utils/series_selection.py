@@ -2,7 +2,7 @@
 
 case_table fills one row per series with every fact the rules read; apply_rules only filters that table, keeping one
 series per study date, or per kept body region (z-group) when the profile lists regions. Rules and their reasons:
-series_selection.md (repo root).
+.spec/series_selection.md.
 """
 
 import logging
@@ -16,6 +16,7 @@ from dicom_utils.regions import group_segments, region_groups
 from dicom_utils.series import Series, read_case_series
 
 KEY = ["date", "zgroup"]  # one pick per study date and z-group
+VARIANT = KEY + ["kernel", "phase"]  # reconstructions of one selected series differ only in thickness
 
 
 def select(case_folder: Path, prof: dict) -> list:
@@ -135,7 +136,8 @@ def scan_count(group: pd.DataFrame) -> int:
 def apply_rules(table: pd.DataFrame, prof: dict) -> pd.DataFrame:
     """Profile rules over the case table, in order: candidates, selection.contrast, selection.orientation, regions keep
     rule, contrast-tagged over untagged (unless a region rule is [false]), selection.kernels, selection.phase, one scan
-    per region, lowest SeriesNumber. One row per pick, by date then z."""
+    per region, lowest SeriesNumber, then thickness_pick among that series' reconstructions. One row per pick, by date
+    then z."""
     sel = prof["selection"]
     df = table[table.candidate]
     if sel["contrast"] != "any":
@@ -162,6 +164,26 @@ def apply_rules(table: pd.DataFrame, prof: dict) -> pd.DataFrame:
                                  f"(AcquisitionTime) that no contrast tag or phase word tells apart "
                                  f"(SeriesDescription, SeriesNumber): {found}")
     by_number = df.sort_values("number", kind="stable")
-    picks = by_number.groupby(KEY).head(1)
+    selected = by_number.groupby(KEY).head(1)
+    variants = by_number.merge(selected[VARIANT], on=VARIANT)
+    picks = thickness_pick(variants, sel["min_mm"])
     picks = picks.sort_values(KEY)
+    return picks
+
+
+def thickness_pick(variants: pd.DataFrame, min_mm: float) -> pd.DataFrame:
+    """One row per (date, z-group) from the reconstructions of its selected series: the thickest thinner than min_mm,
+    else the thinnest. Ties go to more files, then the lower SeriesNumber."""
+    thickness = [s.thickness_mm for s in variants.series]
+    fewer_files = [-s.nfiles for s in variants.series]
+    table = variants.assign(thickness=thickness, fewer_files=fewer_files)
+    below = table.thickness < min_mm
+    any_below = below.groupby([table.date, table.zgroup]).transform("any")
+    none_below = ~any_below
+    pool = table[below | none_below]
+    thinner_last = -pool.thickness
+    order = pool.thickness.where(pool.thickness >= min_mm, thinner_last)
+    ranked = pool.assign(order=order)
+    ranked = ranked.sort_values(["order", "fewer_files", "number"], kind="stable")
+    picks = ranked.groupby(KEY).head(1)
     return picks

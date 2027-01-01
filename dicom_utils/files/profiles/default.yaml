@@ -1,4 +1,4 @@
-# Which series of a case become images, and how output files are named. See series_selection.md.
+# Which series of a case become images, and how output files are named. See .spec/series_selection.md.
 candidates:
   modalities: [CT]
   exclude_image_type: [LOCALIZER]
@@ -9,6 +9,7 @@ selection:
   kernels: any                # or a list of kernels.yaml classes, e.g. [body]
   contrast: any               # any | required | none   (StudyDescription)
   phase: prefer_routine       # prefer_routine | routine_only | any   (SeriesDescription)
+  min_mm: 0.8                 # thickness, after the series is selected: thickest below this, else thinnest
 
 regions: {}                   # empty: one series per study. Listed: one per kept region, e.g. chest: {contrast: []}; contrast: [] any, [true] contrast given, [false] none (StudyDescription)
 
